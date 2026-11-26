@@ -97,7 +97,7 @@
                     <span>Masuk dengan Google</span>
                 </a>
                 <p class="text-xs text-center text-gray-500 font-semibold mt-2">
-                    Mendukung akun Pelanggan, Kasir/Seller, dan Admin
+                
                 </p>
             </div>
         </form>
