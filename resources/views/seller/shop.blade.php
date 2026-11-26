@@ -1,8 +1,8 @@
-@extends('layouts.mobile', ['title' => 'Toko & Kasir POS - Laris Selalu Rejeki', 'pageBg' => '#FFFFFF'])
+@extends('layouts.mobile', ['title' => 'Toko & Kasir POS - Laris Selalu Rejeki', 'pageBg' => '#F7F7F5'])
 
 @section('content')
-<div class="py-2" x-data="{
-    activeTab: 'pos', // 'pos' or 'catalog'
+<div class="pb-2 space-y-4" x-data="{
+    activeTab: 'pos',
     products: {{ json_encode($products) }},
     posItems: [],
     paymentMethod: 'cash',
@@ -48,77 +48,76 @@
     }
 }">
 
-    <!-- Switcher Bar: Kasir POS vs Etalase Toko (Tombol Besar & Nyaman) -->
-    <div class="grid grid-cols-2 gap-2 bg-[#1a4734] p-1.5 rounded-xl mb-4">
-        <button 
-            type="button" 
+    <!-- Switcher Bar: Kasir POS vs Etalase Toko -->
+    <div class="grid grid-cols-2 gap-1.5 bg-[#1a4734] p-1 rounded-xl">
+        <button
+            type="button"
             @click="activeTab = 'pos'"
-            :class="activeTab === 'pos' ? 'bg-[#f9dd9c] text-[#1a4734] font-black' : 'text-white font-bold'"
-            class="min-h-[50px] py-3 text-lg rounded-lg transition-all flex items-center justify-center space-x-2 active:scale-95"
+            :class="activeTab === 'pos' ? 'bg-[#f9dd9c] text-[#1a4734] font-bold' : 'text-white/80 hover:text-white font-medium'"
+            class="min-h-[44px] py-2 px-3 text-[15px] rounded-lg transition-colors flex items-center justify-center gap-2"
         >
-            <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
             </svg>
             <span>Kasir POS</span>
         </button>
-        <button 
-            type="button" 
+        <button
+            type="button"
             @click="activeTab = 'catalog'"
-            :class="activeTab === 'catalog' ? 'bg-[#f9dd9c] text-[#1a4734] font-black' : 'text-white font-bold'"
-            class="min-h-[50px] py-3 text-lg rounded-lg transition-all flex items-center justify-center space-x-2 active:scale-95"
+            :class="activeTab === 'catalog' ? 'bg-[#f9dd9c] text-[#1a4734] font-bold' : 'text-white/80 hover:text-white font-medium'"
+            class="min-h-[44px] py-2 px-3 text-[15px] rounded-lg transition-colors flex items-center justify-center gap-2"
         >
-            <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
             </svg>
             <span>Etalase Toko</span>
         </button>
     </div>
 
-    <!-- Panel Stok Tertipis (Banner Peringatan Seller dengan Teks Jelas) -->
-    <div class="bg-white rounded-xl border-2 border-[#870903] p-4 mb-4 shadow-sm">
-        <div class="flex items-center justify-between pb-2.5 border-b-2 border-gray-200">
-            <h3 class="font-black text-lg text-[#870903] flex items-center space-x-2 uppercase">
-                <svg class="w-6 h-6 text-[#870903] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+    <!-- Panel Stok Tertipis (Highlight Krem Hangat + Aksen Merah) -->
+    <div class="bg-[#f9dd9c]/35 rounded-xl border border-[#870903]/25 p-3.5">
+        <div class="flex items-center justify-between pb-2 mb-2 border-b border-[#870903]/15">
+            <h3 class="font-bold text-[15px] text-[#870903] flex items-center gap-2">
+                <svg class="w-5 h-5 text-[#870903] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                 </svg>
                 <span>Daftar Stok Tertipis</span>
             </h3>
+            <span class="text-[12px] font-semibold text-[#870903] tabular-nums">{{ $thinnestProducts->count() }} item</span>
         </div>
-        <div class="divide-y-2 divide-gray-100 pt-1">
+        <div class="space-y-1.5">
             @foreach($thinnestProducts as $tp)
-                <div class="py-2.5 flex flex-wrap items-center justify-between gap-1 text-base">
-                    <span class="font-bold text-gray-800 break-words max-w-[260px]">{{ $tp->name }}</span>
-                    <div class="flex items-center space-x-2 flex-shrink-0">
-                        <span class="font-black px-3 py-1 rounded-md text-sm {{ $tp->stock <= 0 ? 'bg-[#870903] text-white' : ($tp->stock <= 5 ? 'bg-[#e90c00] text-white' : 'bg-yellow-400 text-black') }}">
-                            {{ $tp->stock <= 0 ? 'HABIS' : 'Sisa ' . $tp->stock }}
-                        </span>
-                    </div>
+                <div class="bg-white/90 rounded-lg px-3 py-2 flex items-center justify-between gap-2 border border-[#1a4734]/10">
+                    <span class="font-medium text-[14px] text-[#171717] break-words min-w-0">{{ $tp->name }}</span>
+                    <span class="font-bold px-2.5 py-0.5 rounded-md text-[12px] tabular-nums flex-shrink-0 {{ $tp->stock <= 0 ? 'bg-[#870903] text-white' : ($tp->stock <= 5 ? 'bg-[#e90c00] text-white' : 'bg-[#f9dd9c] text-[#1a4734]') }}">
+                        {{ $tp->stock <= 0 ? 'HABIS' : 'Sisa ' . $tp->stock }}
+                    </span>
                 </div>
             @endforeach
         </div>
     </div>
 
     <!-- TAB 1: KASIR / POS WORKSPACE -->
-    <div x-show="activeTab === 'pos'">
-        
+    <div x-show="activeTab === 'pos'" class="space-y-4">
+
         <!-- 1. Quick Add Product to POS -->
-        <div class="bg-white rounded-xl border-2 border-[#1a4734] p-4 mb-4 shadow-sm">
-            <h3 class="font-black text-lg text-[#1a4734] mb-3 uppercase flex items-center space-x-2">
-                <span>1. Pilih Barang Kasir</span>
+        <div class="bg-white rounded-xl border border-neutral-200 p-4">
+            <h3 class="font-bold text-[16px] text-[#1a4734] mb-3 tracking-tight">
+                1. Pilih Barang Kasir
             </h3>
-            <div class="grid grid-cols-2 gap-2.5 max-h-56 overflow-y-auto pr-1 no-scrollbar">
+            <div class="grid grid-cols-2 gap-2.5 max-h-60 overflow-y-auto pr-0.5 no-scrollbar">
                 @foreach($products as $p)
-                    <button 
-                        type="button" 
+                    <button
+                        type="button"
                         @click="addToPos({{ json_encode($p) }})"
                         {{ $p->stock <= 0 ? 'disabled' : '' }}
-                        class="text-left bg-[#f9dd9c]/30 hover:bg-[#f9dd9c] p-3 rounded-xl border-2 border-[#1a4734] disabled:opacity-40 disabled:cursor-not-allowed flex flex-col justify-between active:scale-95 transition-all"
+                        class="text-left bg-[#F7F7F5] hover:bg-[#f9dd9c]/40 p-3 rounded-lg border border-neutral-200 hover:border-[#1a4734]/40 disabled:opacity-40 disabled:cursor-not-allowed flex flex-col justify-between active:scale-[0.98] transition-all"
                     >
-                        <p class="font-bold text-base text-[#1a4734] line-clamp-2 leading-tight">{{ $p->name }}</p>
+                        <p class="font-semibold text-[14px] text-[#171717] line-clamp-2 leading-snug">{{ $p->name }}</p>
                         <div class="flex flex-wrap justify-between items-center gap-1 mt-2">
-                            <span class="font-black text-lg text-[#870903]">Rp {{ number_format($p->price, 0, ',', '.') }}</span>
-                            <span class="text-xs font-bold {{ $p->stock <= 0 ? 'text-[#870903]' : 'text-gray-600' }}">
-                                Stok: {{ $p->stock }}
+                            <span class="font-bold text-[15px] text-[#e90c00] tabular-nums">Rp {{ number_format($p->price, 0, ',', '.') }}</span>
+                            <span class="text-[12px] font-semibold tabular-nums {{ $p->stock <= 0 ? 'text-[#870903]' : ($p->stock <= 5 ? 'text-[#e90c00]' : 'text-neutral-500') }}">
+                                Stok {{ $p->stock }}
                             </span>
                         </div>
                     </button>
@@ -127,45 +126,50 @@
         </div>
 
         <!-- 2. POS Checkout Form -->
-        <div class="bg-white rounded-xl border-2 border-[#1a4734] p-4 shadow-sm">
-            <h3 class="font-black text-lg text-[#1a4734] mb-3 uppercase flex items-center justify-between pb-2 border-b-2 border-gray-200">
-                <span>2. Transaksi Kasir POS</span>
-                <span class="text-sm font-bold text-gray-600" x-text="posItems.length + ' item dipilih'"></span>
-            </h3>
+        <div class="bg-white rounded-xl border border-neutral-200 p-4 space-y-4">
+            <div class="flex items-center justify-between pb-2.5 border-b border-neutral-100">
+                <h3 class="font-bold text-[16px] text-[#1a4734] tracking-tight">2. Transaksi Kasir POS</h3>
+                <span class="text-[12px] font-bold px-2.5 py-0.5 rounded-full bg-[#f9dd9c] text-[#1a4734] tabular-nums" x-text="posItems.length + ' item dipilih'"></span>
+            </div>
 
             <!-- POS Items List -->
-            <div class="space-y-3 mb-4 max-h-48 overflow-y-auto pr-1">
+            <div class="space-y-2.5 max-h-52 overflow-y-auto pr-0.5">
                 <template x-if="posItems.length === 0">
-                    <p class="text-base text-gray-500 italic text-center py-5 bg-gray-50 rounded-lg border border-dashed border-gray-300">
+                    <p class="text-[14px] text-neutral-500 text-center py-6 bg-[#F7F7F5] rounded-lg border border-dashed border-neutral-300">
                         Belum ada barang dipilih. Sentuh barang di atas untuk menambahkan.
                     </p>
                 </template>
 
                 <template x-for="(item, index) in posItems" :key="index">
-                    <div class="flex items-center justify-between bg-gray-50 p-3 rounded-lg border border-gray-200 gap-2">
-                        <div class="flex-1 min-w-0 pr-2">
-                            <p class="font-bold text-base text-[#1a4734] truncate" x-text="item.name"></p>
-                            <p class="text-sm text-[#870903] font-black" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(item.price)"></p>
+                    <div class="flex items-center justify-between bg-[#F7F7F5] p-3 rounded-lg border border-neutral-200 gap-2">
+                        <div class="flex-1 min-w-0 pr-1">
+                            <p class="font-semibold text-[14px] text-[#171717] truncate" x-text="item.name"></p>
+                            <p class="text-[13px] text-[#e90c00] font-bold tabular-nums" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(item.price)"></p>
                         </div>
 
-                        <!-- Quantity Control (Ukuran Minimal 44x44px w-11 h-11) -->
-                        <div class="flex items-center space-x-2 flex-shrink-0">
-                            <button 
-                                type="button" 
+                        <!-- Quantity Control -->
+                        <div class="flex items-center gap-1.5 flex-shrink-0">
+                            <button
+                                type="button"
                                 @click="if(item.quantity > 1) { item.quantity--; } else { removeFromPos(index); }"
-                                class="w-10 h-10 bg-[#1a4734] text-white rounded-lg font-black text-xl flex items-center justify-center active:scale-95"
+                                class="w-9 h-9 bg-white border border-neutral-300 text-[#1a4734] hover:bg-[#1a4734] hover:text-white rounded-lg font-bold text-lg flex items-center justify-center active:scale-95 transition-colors"
                             >-</button>
-                            <span class="w-8 text-center font-black text-xl" x-text="item.quantity"></span>
-                            <button 
-                                type="button" 
+                            <span class="w-7 text-center font-bold text-[15px] text-[#171717] tabular-nums" x-text="item.quantity"></span>
+                            <button
+                                type="button"
                                 @click="if(item.quantity < item.stock) { item.quantity++; } else { alert('Stok maksimal!'); }"
-                                class="w-10 h-10 bg-[#1a4734] text-white rounded-lg font-black text-xl flex items-center justify-center active:scale-95"
+                                class="w-9 h-9 bg-white border border-neutral-300 text-[#1a4734] hover:bg-[#1a4734] hover:text-white rounded-lg font-bold text-lg flex items-center justify-center active:scale-95 transition-colors"
                             >+</button>
-                            <button 
-                                type="button" 
-                                @click="removeFromPos(index)" 
-                                class="text-[#870903] font-black text-2xl pl-1 hover:opacity-80"
-                            >&times;</button>
+                            <button
+                                type="button"
+                                @click="removeFromPos(index)"
+                                class="w-8 h-9 text-neutral-400 hover:text-[#870903] flex items-center justify-center"
+                                aria-label="Hapus item"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                                </svg>
+                            </button>
                         </div>
                     </div>
                 </template>
@@ -184,60 +188,60 @@
                 </template>
 
                 <div>
-                    <label class="block text-base font-bold text-[#1a4734] mb-1">Nama Pembeli Walk-In</label>
-                    <input 
-                        type="text" 
-                        name="customer_name" 
-                        x-model="customerName" 
-                        class="w-full bg-[#f9dd9c]/30 border-2 border-[#1a4734] px-4 py-3 rounded-xl text-lg font-bold text-[#1a4734] focus:outline-none"
+                    <label class="block text-[14px] font-semibold text-[#171717] mb-1.5">Nama Pembeli Walk-In</label>
+                    <input
+                        type="text"
+                        name="customer_name"
+                        x-model="customerName"
+                        class="w-full h-11 bg-[#F7F7F5] border border-neutral-300 px-3.5 rounded-lg text-[15px] font-medium text-[#171717] focus:bg-white focus:border-[#1a4734] focus:outline-none"
                     >
                 </div>
 
                 <div>
-                    <label class="block text-base font-bold text-[#1a4734] mb-1.5">Metode Pembayaran Kasir</label>
+                    <label class="block text-[14px] font-semibold text-[#171717] mb-1.5">Metode Pembayaran Kasir</label>
                     <div class="grid grid-cols-2 gap-2.5">
-                        <label class="border-2 rounded-xl p-3 flex items-center space-x-2.5 cursor-pointer" :class="paymentMethod === 'cash' ? 'border-[#418b24] bg-green-50' : 'border-gray-300'">
-                            <input type="radio" name="payment_method" value="cash" x-model="paymentMethod" class="w-5 h-5 text-[#418b24]">
-                            <span class="text-base font-black text-[#1a4734]">CASH (Tunai)</span>
+                        <label class="border rounded-lg min-h-[44px] px-3 py-2.5 flex items-center gap-2.5 cursor-pointer transition-colors" :class="paymentMethod === 'cash' ? 'border-[#418b24] bg-[#418b24]/[0.07] text-[#1a4734]' : 'border-neutral-300 bg-[#F7F7F5] text-[#171717]'">
+                            <input type="radio" name="payment_method" value="cash" x-model="paymentMethod" class="w-4 h-4 accent-[#418b24]">
+                            <span class="text-[14px] font-bold">CASH (Tunai)</span>
                         </label>
-                        <label class="border-2 rounded-xl p-3 flex items-center space-x-2.5 cursor-pointer" :class="paymentMethod === 'qris' ? 'border-[#418b24] bg-green-50' : 'border-gray-300'">
-                            <input type="radio" name="payment_method" value="qris" x-model="paymentMethod" class="w-5 h-5 text-[#418b24]">
-                            <span class="text-base font-black text-[#1a4734]">QRIS</span>
+                        <label class="border rounded-lg min-h-[44px] px-3 py-2.5 flex items-center gap-2.5 cursor-pointer transition-colors" :class="paymentMethod === 'qris' ? 'border-[#418b24] bg-[#418b24]/[0.07] text-[#1a4734]' : 'border-neutral-300 bg-[#F7F7F5] text-[#171717]'">
+                            <input type="radio" name="payment_method" value="qris" x-model="paymentMethod" class="w-4 h-4 accent-[#418b24]">
+                            <span class="text-[14px] font-bold">QRIS</span>
                         </label>
                     </div>
                 </div>
 
                 <!-- Total Belanja & Hitung Kembalian Kasir -->
-                <div class="bg-gray-100 p-4 rounded-xl border-2 border-gray-300">
-                    <div class="flex flex-wrap justify-between items-center gap-1 text-base">
-                        <span class="font-extrabold text-gray-700">Total Belanja:</span>
-                        <span class="font-black text-3xl text-[#870903]">
+                <div class="bg-[#F7F7F5] p-3.5 rounded-xl border border-neutral-200 space-y-3">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <span class="font-semibold text-[14px] text-neutral-600">Total Belanja</span>
+                        <span class="font-extrabold text-[22px] text-[#e90c00] tabular-nums">
                             Rp <span x-text="new Intl.NumberFormat('id-ID').format(totalPos)"></span>
                         </span>
                     </div>
 
                     <!-- Cash Input & Instant Change Calculation -->
                     <template x-if="paymentMethod === 'cash'">
-                        <div class="mt-3.5 pt-3 border-t-2 border-gray-300 space-y-3">
+                        <div class="pt-3 border-t border-neutral-200 space-y-3">
                             <div>
-                                <label class="block text-base font-black text-[#1a4734] mb-1.5">
+                                <label class="block text-[14px] font-semibold text-[#171717] mb-1.5">
                                     Jumlah Uang Diterima (Rp)
                                 </label>
-                                <input 
-                                    type="number" 
-                                    name="cash_received" 
-                                    x-model="cashReceived" 
+                                <input
+                                    type="number"
+                                    name="cash_received"
+                                    x-model="cashReceived"
                                     min="0"
                                     step="500"
-                                    placeholder="Contoh: 50000" 
-                                    class="w-full bg-white border-2 border-[#1a4734] px-4 py-3 rounded-xl text-2xl font-black text-[#1a4734] focus:outline-none"
+                                    placeholder="Contoh: 50000"
+                                    class="w-full h-11 bg-white border border-neutral-300 px-3.5 rounded-lg text-[18px] font-bold text-[#171717] tabular-nums focus:border-[#1a4734] focus:outline-none"
                                 >
                             </div>
 
-                            <div class="flex flex-wrap justify-between items-center pt-2 gap-1">
-                                <span class="font-extrabold text-lg text-[#1a4734]">Nominal Kembalian:</span>
-                                <span 
-                                    class="font-black text-3xl"
+                            <div class="flex flex-wrap justify-between items-center pt-1 gap-2">
+                                <span class="font-semibold text-[14px] text-[#171717]">Nominal Kembalian</span>
+                                <span
+                                    class="font-extrabold text-[20px] tabular-nums"
                                     :class="isCashSufficient ? 'text-[#418b24]' : 'text-[#870903]'"
                                 >
                                     Rp <span x-text="new Intl.NumberFormat('id-ID').format(cashChange)"></span>
@@ -245,23 +249,26 @@
                             </div>
 
                             <template x-if="!isCashSufficient && totalPos > 0">
-                                <p class="text-sm font-black text-[#870903] bg-red-100 p-2 rounded-lg border border-[#870903]">
-                                    * Peringatan: Uang yang diterima kurang dari total belanja!
-                                </p>
+                                <div class="text-[13px] font-semibold text-[#870903] bg-[#870903]/10 px-3 py-2 rounded-lg border border-[#870903]/25 flex items-center gap-2">
+                                    <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                                    </svg>
+                                    <span>Uang yang diterima kurang dari total belanja.</span>
+                                </div>
                             </template>
                         </div>
                     </template>
                 </div>
 
-                <button 
-                    type="submit" 
+                <button
+                    type="submit"
                     :disabled="posItems.length === 0 || !isCashSufficient || totalPos <= 0"
-                    class="w-full bg-[#418b24] text-white min-h-[52px] py-3.5 rounded-xl font-black text-xl uppercase tracking-wider hover:opacity-90 active:scale-95 transition-all flex items-center justify-center space-x-2 disabled:opacity-40 disabled:cursor-not-allowed shadow-md"
+                    class="w-full bg-[#418b24] text-white min-h-[48px] py-3 px-4 rounded-lg font-bold text-[15px] hover:opacity-95 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                    <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
+                    <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
-                    <span>Proses Kasir & Terbitkan Struk</span>
+                    <span>Proses Kasir &amp; Terbitkan Struk</span>
                 </button>
             </form>
         </div>
@@ -271,17 +278,20 @@
     <!-- TAB 2: ETALASE TOKO VIEW -->
     <div x-show="activeTab === 'catalog'" class="space-y-3">
         @foreach($products as $prod)
-            <div class="bg-white p-4 rounded-xl border-2 border-[#1a4734] flex flex-wrap items-center justify-between gap-2 shadow-sm">
+            <div class="bg-white p-3.5 rounded-xl border border-neutral-200 flex items-center gap-3">
+                <x-product-thumb :src="$prod->image_url" :alt="$prod->name" size="w-16 h-16" :out-of-stock="$prod->stock <= 0" />
+
                 <div class="min-w-0 flex-1">
-                    <span class="text-xs font-black px-2.5 py-0.5 rounded bg-gray-100 text-gray-700 uppercase border border-gray-300">
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#f9dd9c]/60 text-[#1a4734]">
                         {{ $prod->category }}
                     </span>
-                    <h4 class="font-bold text-xl text-[#1a4734] break-words mt-1">{{ $prod->name }}</h4>
-                    <p class="font-black text-2xl text-[#870903] mt-1">Rp {{ number_format($prod->price, 0, ',', '.') }}</p>
+                    <h4 class="font-semibold text-[15px] text-[#171717] break-words mt-1 leading-snug">{{ $prod->name }}</h4>
+                    <p class="font-bold text-[16px] text-[#e90c00] tabular-nums mt-0.5">Rp {{ number_format($prod->price, 0, ',', '.') }}</p>
                 </div>
+
                 <div class="text-right flex-shrink-0">
-                    <span class="font-black text-base px-3 py-1.5 rounded-lg {{ $prod->stock <= 0 ? 'bg-[#870903] text-white' : ($prod->stock <= 5 ? 'bg-[#e90c00] text-white' : 'bg-green-100 text-[#418b24]') }}">
-                        Stok: {{ $prod->stock }}
+                    <span class="font-bold text-[12px] px-2.5 py-1 rounded-md tabular-nums {{ $prod->stock <= 0 ? 'bg-[#870903] text-white' : ($prod->stock <= 5 ? 'bg-[#e90c00] text-white' : 'bg-[#418b24]/15 text-[#418b24]') }}">
+                        Stok {{ $prod->stock }}
                     </span>
                 </div>
             </div>
