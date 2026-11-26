@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Services\AuditLogger;
+use App\Services\OrderService;
 use App\Services\ReceiptService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use InvalidArgumentException;
 
 class SellerController extends Controller
 {
@@ -40,7 +42,9 @@ class SellerController extends Controller
             $recentPosOrder = Order::with('items')->find($request->session()->get('last_order_id'));
         }
 
-        return view('seller.shop', compact('products', 'thinnestProducts', 'recentPosOrder'));
+        $unpaidOrdersCount = Order::where('status', 'pending')->count();
+
+        return view('seller.shop', compact('products', 'thinnestProducts', 'recentPosOrder', 'unpaidOrdersCount'));
     }
 
     /**
@@ -218,22 +222,63 @@ class SellerController extends Controller
     }
 
     /**
-     * Tab 3: History (Penjualan Toko & Download Struk).
+     * Tab 3: History (Penjualan Toko, Pelunasan Pesanan & Download Struk).
      */
     public function history(Request $request): View
     {
-        $query = Order::with(['items', 'seller', 'user'])->orderBy('id', 'desc');
+        $statusFilter = $request->input('status');
+        $query = Order::with(['items', 'seller', 'user'])
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->orderBy('id', 'desc');
 
         if ($request->filled('source')) {
             $query->where('source', $request->input('source'));
         }
 
+        if ($statusFilter && in_array($statusFilter, ['pending', 'paid'], true)) {
+            $query->where('status', $statusFilter);
+        }
+
         $orders = $query->get();
+
+        $totalCount = Order::count();
+        $unpaidCount = Order::where('status', 'pending')->count();
+        $paidCount = Order::where('status', 'paid')->count();
 
         $highlightOrderId = session('last_order_id');
         $highlightOrder = $highlightOrderId ? Order::with(['items', 'seller', 'user'])->find($highlightOrderId) : null;
 
-        return view('seller.history', compact('orders', 'highlightOrder'));
+        return view('seller.history', compact(
+            'orders',
+            'highlightOrder',
+            'statusFilter',
+            'totalCount',
+            'unpaidCount',
+            'paidCount'
+        ));
+    }
+
+    /**
+     * Mark a pending customer order as paid (Lunas) by Seller.
+     */
+    public function markOrderPaid(Request $request, int $id, OrderService $orderService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'cash_received' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $order = Order::with('user')->findOrFail($id);
+        $cashReceived = isset($validated['cash_received']) ? (float) $validated['cash_received'] : null;
+
+        try {
+            $settled = $orderService->markAsPaid($order, Auth::user(), $cashReceived);
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('seller.history')
+            ->with('success', "Pesanan #{$settled->order_number} berhasil dilunaskan! Pendapatan telah dicatat.")
+            ->with('last_order_id', $settled->id);
     }
 
     /**

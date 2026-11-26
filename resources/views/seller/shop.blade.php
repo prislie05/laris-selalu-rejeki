@@ -74,6 +74,26 @@
         </button>
     </div>
 
+    <!-- Alert Pesanan Pelanggan Belum Lunas -->
+    @if(($unpaidOrdersCount ?? 0) > 0)
+        <div class="bg-[#870903] text-white rounded-xl p-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-9 h-9 rounded-lg bg-[#f9dd9c] text-[#870903] flex items-center justify-center flex-shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </span>
+                <div class="min-w-0">
+                    <p class="font-bold text-[14px] leading-snug tabular-nums">{{ $unpaidOrdersCount }} Pesanan Belum Lunas</p>
+                    <p class="text-[12px] text-white/80 leading-snug">Konfirmasi pembayaran pelanggan di tab History.</p>
+                </div>
+            </div>
+            <a href="{{ route('seller.history', ['status' => 'pending']) }}" class="bg-[#f9dd9c] text-[#1a4734] hover:opacity-95 px-3 min-h-[38px] rounded-lg font-bold text-[13px] inline-flex items-center flex-shrink-0">
+                Lunaskan
+            </a>
+        </div>
+    @endif
+
     <!-- Panel Stok Tertipis (Highlight Krem Hangat + Aksen Merah) -->
     <div class="bg-[#f9dd9c]/35 rounded-xl border border-[#870903]/25 p-3.5">
         <div class="flex items-center justify-between pb-2 mb-2 border-b border-[#870903]/15">

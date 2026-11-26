@@ -216,22 +216,27 @@
                     <div>
                         <label class="block text-[14px] font-semibold text-[#171717] mb-1.5">Metode Pembayaran</label>
                         <select name="payment_method" class="w-full h-11 bg-[#F7F7F5] border border-neutral-300 px-3.5 rounded-lg text-[15px] font-medium text-[#171717] focus:bg-white focus:border-[#1a4734] focus:outline-none">
-                            <option value="qris">QRIS (Otomatis / Instan)</option>
-                            <option value="cash">Tunai (Bayar di Tempat)</option>
-                            <option value="transfer">Transfer Bank</option>
+                            <option value="qris">QRIS (Konfirmasi Seller)</option>
+                            <option value="cash">Tunai (Bayar di Tempat / Kasir)</option>
+                            <option value="transfer">Transfer Bank (Konfirmasi Seller)</option>
                         </select>
                     </div>
 
-                    <div class="bg-[#f9dd9c]/40 border border-[#1a4734]/15 p-3.5 rounded-xl flex flex-wrap justify-between items-center gap-2">
-                        <span class="font-semibold text-[14px] text-[#1a4734]">Total Bayar</span>
-                        <span class="font-extrabold text-[22px] text-[#1a4734] tabular-nums">
-                            Rp <span x-text="new Intl.NumberFormat('id-ID').format(buyProduct.price * buyQty)"></span>
-                        </span>
+                    <div class="bg-[#f9dd9c]/40 border border-[#1a4734]/15 p-3.5 rounded-xl space-y-1.5">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <span class="font-semibold text-[14px] text-[#1a4734]">Total Tagihan</span>
+                            <span class="font-extrabold text-[22px] text-[#1a4734] tabular-nums">
+                                Rp <span x-text="new Intl.NumberFormat('id-ID').format(buyProduct.price * buyQty)"></span>
+                            </span>
+                        </div>
+                        <p class="text-[12px] font-medium text-[#870903] leading-snug">
+                            Status pesanan awal tertulis Belum Lunas hingga dikonfirmasi lunas oleh Seller.
+                        </p>
                     </div>
 
                     <div class="pt-1 flex gap-2.5">
                         <button type="submit" class="flex-1 bg-[#418b24] text-white min-h-[46px] py-2.5 px-4 rounded-lg font-semibold text-[15px] hover:opacity-95 active:scale-[0.99] transition-all">
-                            Bayar Sekarang
+                            Buat Pesanan
                         </button>
                         <button type="button" @click="buyNowModal = false" class="bg-neutral-100 border border-neutral-300 text-[#171717] px-4 min-h-[46px] py-2.5 rounded-lg font-semibold text-[14px] hover:bg-neutral-200">
                             Batal

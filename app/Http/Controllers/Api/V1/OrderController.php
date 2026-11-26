@@ -5,18 +5,18 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Requests\UserCheckoutRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Cart;
-use App\Models\FinancialLedger;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Services\AuditLogger;
+use App\Services\OrderService;
 use App\Services\ReceiptService;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 class OrderController extends BaseApiController
 {
@@ -96,8 +96,8 @@ class OrderController extends BaseApiController
                 'payment_method' => $paymentMethod,
                 'cash_received' => null,
                 'cash_change' => null,
-                'status' => 'paid',
-                'paid_at' => Carbon::now(),
+                'status' => 'pending',
+                'paid_at' => null,
                 'notes' => $notes,
             ]);
 
@@ -131,17 +131,6 @@ class OrderController extends BaseApiController
                 Cart::whereIn('id', $cartIdsToDelete)->delete();
             }
 
-            // Auto-record to Financial Ledger
-            FinancialLedger::create([
-                'user_id' => $user->id,
-                'order_id' => $order->id,
-                'type' => 'income',
-                'category' => 'Penjualan Etalase',
-                'amount' => $totalAmount,
-                'description' => "Pembayaran pesanan online {$order->order_number} ({$user->name})",
-                'transaction_date' => Carbon::today()->toDateString(),
-            ]);
-
             AuditLogger::log(
                 action: 'CHECKOUT_USER',
                 model: $order,
@@ -149,6 +138,7 @@ class OrderController extends BaseApiController
                     'order_number' => $order->order_number,
                     'total_amount' => $totalAmount,
                     'payment_method' => $paymentMethod,
+                    'status' => 'pending',
                 ]
             );
 
@@ -157,9 +147,34 @@ class OrderController extends BaseApiController
 
         $order->load(['items', 'user']);
 
-        return $this->successResponse('Pembayaran berhasil! Pesanan Anda telah lunas.', [
+        return $this->successResponse('Pesanan berhasil dibuat dengan status Belum Lunas. Menunggu pelunasan oleh seller.', [
             'order' => new OrderResource($order),
         ], 201);
+    }
+
+    /**
+     * Mark an unpaid order as paid (settled) by Seller.
+     */
+    public function markPaid(Request $request, int $id, OrderService $orderService): JsonResponse
+    {
+        $validated = $request->validate([
+            'cash_received' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $order = Order::with('user')->findOrFail($id);
+        $cashReceived = isset($validated['cash_received']) ? (float) $validated['cash_received'] : null;
+
+        try {
+            $settled = $orderService->markAsPaid($order, $request->user(), $cashReceived);
+        } catch (InvalidArgumentException $e) {
+            return $this->errorResponse($e->getMessage(), [], 422);
+        }
+
+        $settled->load(['items', 'seller', 'user']);
+
+        return $this->successResponse('Pesanan berhasil dilunaskan oleh seller.', [
+            'order' => new OrderResource($settled),
+        ]);
     }
 
     /**

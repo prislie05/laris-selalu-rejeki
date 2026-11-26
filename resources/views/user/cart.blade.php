@@ -181,9 +181,9 @@
                 <div>
                     <label class="block text-[14px] font-semibold text-[#171717] mb-1.5">Metode Pembayaran</label>
                     <select name="payment_method" class="w-full h-11 bg-[#F7F7F5] border border-neutral-300 px-3.5 rounded-lg text-[15px] font-medium text-[#171717] focus:bg-white focus:border-[#1a4734] focus:outline-none">
-                        <option value="qris">QRIS (Otomatis / Instan)</option>
+                        <option value="qris">QRIS (Konfirmasi Seller)</option>
                         <option value="cash">Tunai (Bayar Saat Ambil di Toko)</option>
-                        <option value="transfer">Transfer Bank</option>
+                        <option value="transfer">Transfer Bank (Konfirmasi Seller)</option>
                     </select>
                 </div>
 
@@ -197,6 +197,10 @@
                     >
                 </div>
 
+                <p class="text-[12px] font-medium text-[#870903] bg-[#870903]/[0.05] border border-[#870903]/20 rounded-lg px-3 py-2 leading-snug">
+                    Pesanan akan tercatat dengan status Belum Lunas dan akan dilunaskan oleh Seller setelah pembayaran diterima.
+                </p>
+
                 <button
                     type="submit"
                     {{ $selectedTotal <= 0 ? 'disabled' : '' }}
@@ -205,7 +209,7 @@
                     <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
                     </svg>
-                    <span>Checkout &amp; Bayar Sekarang</span>
+                    <span>Checkout Pesanan</span>
                 </button>
             </form>
         </div>

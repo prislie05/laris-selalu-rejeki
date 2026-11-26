@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class TokoLilyFullWorkflowTest extends TestCase
@@ -159,12 +160,42 @@ class TokoLilyFullWorkflowTest extends TestCase
         $product->refresh();
         $this->assertEquals($initialStock - 2, $product->stock);
 
-        // Verify order created and marked as paid
+        // Verify order created and defaults to unpaid (pending / belum lunas)
         $order = Order::where('user_id', $user->id)->latest()->first();
         $this->assertNotNull($order);
-        $this->assertEquals('paid', $order->status);
+        $this->assertEquals('pending', $order->status);
+        $this->assertNull($order->paid_at);
 
-        // Verify financial ledger income recorded
+        // Financial ledger income MUST NOT be recorded until seller settles the order
+        $this->assertDatabaseMissing('financial_ledgers', [
+            'order_id' => $order->id,
+        ]);
+
+        // Non-seller (user/admin) cannot mark order as paid
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/v1/orders/{$order->id}/mark-paid")
+            ->assertStatus(403);
+
+        // Reset resolved Sanctum guard before switching Bearer token in the same test
+        $this->app['auth']->forgetGuards();
+
+        // Seller settles (melunaskan) the order
+        $seller = User::where('email', 'seller@tokolily.com')->first();
+        $sellerToken = $seller->createToken('seller-token')->plainTextToken;
+
+        $markPaidResponse = $this->withHeader('Authorization', "Bearer {$sellerToken}")
+            ->postJson("/api/v1/orders/{$order->id}/mark-paid");
+
+        $markPaidResponse->assertStatus(200)
+            ->assertJsonPath('data.order.status', 'paid')
+            ->assertJsonPath('data.order.status_label', 'LUNAS');
+
+        $order->refresh();
+        $this->assertEquals('paid', $order->status);
+        $this->assertNotNull($order->paid_at);
+        $this->assertEquals($seller->id, $order->seller_id);
+
+        // Now verify financial ledger income is recorded
         $this->assertDatabaseHas('financial_ledgers', [
             'order_id' => $order->id,
             'type' => 'income',
@@ -308,20 +339,17 @@ class TokoLilyFullWorkflowTest extends TestCase
      */
     public function test_web_routes_render_successfully(): void
     {
-        // 1. Login page
+        // 1. Login page includes Google CTA
         $this->get('/login')
             ->assertStatus(200)
-            ->assertDontSee('Masuk dengan Google')
-            ->assertDontSee('/auth/google');
+            ->assertSee('Masuk dengan Google')
+            ->assertSee('/auth/google');
 
-        // 2. Register page
+        // 2. Register page includes Google CTA for existing user e-commerce access
         $this->get('/register')
             ->assertStatus(200)
-            ->assertDontSee('Daftar Cepat dengan Google')
-            ->assertDontSee('/auth/google');
-
-        // Google auth routes removed
-        $this->get('/auth/google')->assertNotFound();
+            ->assertSee('Masuk / Daftar dengan Google')
+            ->assertSee('intent=register');
 
         // 3. User Shop (as user)
         $user = User::where('role', 'user')->first();
@@ -335,10 +363,148 @@ class TokoLilyFullWorkflowTest extends TestCase
         $this->actingAs($seller)->get('/seller/products')->assertStatus(200);
         $this->actingAs($seller)->get('/seller/history')->assertStatus(200);
 
-        // 5. Admin Revenue (as admin)
+        // 5. Admin Revenue & Management (without Restock link)
         $admin = User::where('role', 'admin')->first();
         $this->actingAs($admin)->get('/admin/revenue')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/ledger')->assertStatus(200);
-        $this->actingAs($admin)->get('/admin/management')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/management')
+            ->assertStatus(200)
+            ->assertDontSee('Restock')
+            ->assertDontSee('seller/products');
+    }
+
+    /**
+     * Test Web user checkout starts as Belum Lunas and Seller marks it Lunas.
+     */
+    public function test_web_user_purchase_starts_unpaid_until_seller_marks_paid(): void
+    {
+        $user = User::where('role', 'user')->first();
+        $seller = User::where('role', 'seller')->first();
+        $product = Product::where('stock', '>=', 5)->first();
+
+        // User buys directly from shop with cash payment
+        $this->actingAs($user)->post('/user/checkout', [
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'payment_method' => 'cash',
+        ])->assertRedirect(route('user.history'));
+
+        $order = Order::where('user_id', $user->id)->latest()->first();
+        $this->assertNotNull($order);
+        $this->assertEquals('pending', $order->status);
+        $this->assertNull($order->paid_at);
+
+        // User history displays BELUM LUNAS and Seller history shows BELUM LUNAS + Lunaskan action
+        $this->actingAs($user)->get('/user/history')
+            ->assertStatus(200)
+            ->assertSee('BELUM LUNAS')
+            ->assertDontSee('>LUNAS<', false);
+
+        $this->actingAs($seller)->get('/seller/history')
+            ->assertStatus(200)
+            ->assertSee('BELUM LUNAS')
+            ->assertSee('Lunaskan');
+
+        // User cannot invoke seller mark-paid web route (redirected back to user shop)
+        $this->actingAs($user)
+            ->post("/seller/orders/{$order->id}/mark-paid")
+            ->assertRedirect(route('user.shop'));
+
+        $this->assertEquals('pending', $order->fresh()->status);
+
+        // Seller settles the cash order with cash_received
+        $cashReceived = (float) $product->price + 5000;
+        $this->actingAs($seller)
+            ->post("/seller/orders/{$order->id}/mark-paid", [
+                'cash_received' => $cashReceived,
+            ])
+            ->assertRedirect(route('seller.history'));
+
+        $order->refresh();
+        $this->assertEquals('paid', $order->status);
+        $this->assertEquals($seller->id, $order->seller_id);
+        $this->assertEquals(5000, (float) $order->cash_change);
+
+        // Both User and Seller history now show LUNAS, and receipt endpoint works
+        $this->actingAs($user)->get('/user/history')
+            ->assertStatus(200)
+            ->assertSee('>LUNAS<', false);
+
+        $this->actingAs($seller)->get("/seller/orders/{$order->id}/receipt")
+            ->assertStatus(200);
+
+        $this->assertDatabaseHas('financial_ledgers', [
+            'order_id' => $order->id,
+            'type' => 'income',
+            'category' => 'Penjualan Etalase',
+        ]);
+    }
+
+    /**
+     * Test Google OAuth redirect & existing customer login from Register page.
+     */
+    public function test_google_oauth_flow_on_login_and_register(): void
+    {
+        config([
+            'services.google.client_id' => 'test-client-id',
+            'services.google.client_secret' => 'test-client-secret',
+            'services.google.redirect' => 'http://localhost/auth/google/callback',
+        ]);
+
+        // Redirect from Register intent
+        $redirectResp = $this->get('/auth/google?intent=register');
+        $redirectResp->assertRedirect();
+        $this->assertStringContainsString('accounts.google.com/o/oauth2/v2/auth', (string) $redirectResp->headers->get('Location'));
+        $this->assertEquals('register', session('google_oauth_intent'));
+
+        // Callback when user already has an account (clicked Google on Register page)
+        $existingUser = User::where('email', 'user@tokolily.com')->first();
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'mock-access-token']),
+            'https://www.googleapis.com/oauth2/v3/userinfo' => Http::response([
+                'email' => $existingUser->email,
+                'name' => $existingUser->name,
+            ]),
+        ]);
+
+        $state = 'test-oauth-state-existing';
+        session(['google_oauth_state' => $state, 'google_oauth_intent' => 'register']);
+
+        $callbackResp = $this->get("/auth/google/callback?state={$state}&code=mock-code");
+        $callbackResp->assertRedirect(route('user.shop'));
+        $this->assertAuthenticatedAs($existingUser);
+    }
+
+    /**
+     * Test Google OAuth callback creates a new User account for e-commerce.
+     */
+    public function test_google_oauth_creates_new_user_account(): void
+    {
+        config([
+            'services.google.client_id' => 'test-client-id',
+            'services.google.client_secret' => 'test-client-secret',
+            'services.google.redirect' => 'http://localhost/auth/google/callback',
+        ]);
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'mock-new-token']),
+            'https://www.googleapis.com/oauth2/v3/userinfo' => Http::response([
+                'email' => 'pembelibaru@gmail.com',
+                'name' => 'Pembeli Baru',
+            ]),
+        ]);
+
+        $newState = 'test-oauth-state-new';
+        session(['google_oauth_state' => $newState, 'google_oauth_intent' => 'login']);
+
+        $newCallbackResp = $this->get("/auth/google/callback?state={$newState}&code=mock-code");
+        $newCallbackResp->assertRedirect(route('user.shop'));
+        $this->assertAuthenticated();
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'pembelibaru@gmail.com',
+            'role' => 'user',
+        ]);
     }
 }

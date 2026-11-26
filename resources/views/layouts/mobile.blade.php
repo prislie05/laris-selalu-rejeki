@@ -197,12 +197,20 @@
                     </a>
 
                     <!-- SELLER MENU 3: History -->
-                    @php $isHist = request()->routeIs('seller.history'); @endphp
-                    <a href="{{ route('seller.history') }}" class="group flex flex-col items-center justify-center gap-1 py-1.5">
-                        <span class="px-4 py-1 rounded-full flex items-center justify-center transition-colors {{ $isHist ? 'bg-[#f9dd9c] text-[#1a4734]' : 'text-white/75 group-hover:text-white' }}">
+                    @php
+                        $isHist = request()->routeIs('seller.history');
+                        $unpaidBadge = \App\Models\Order::where('status', 'pending')->count();
+                    @endphp
+                    <a href="{{ route('seller.history') }}" class="group flex flex-col items-center justify-center gap-1 py-1.5 relative">
+                        <span class="relative px-4 py-1 rounded-full flex items-center justify-center transition-colors {{ $isHist ? 'bg-[#f9dd9c] text-[#1a4734]' : 'text-white/75 group-hover:text-white' }}">
                             <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
+                            @if($unpaidBadge > 0)
+                                <span class="absolute -top-1 right-1 bg-[#e90c00] text-white text-[10px] font-bold tabular-nums min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center ring-2 {{ $isHist ? 'ring-[#f9dd9c]' : 'ring-[#1a4734]' }}">
+                                    {{ $unpaidBadge > 99 ? '99+' : $unpaidBadge }}
+                                </span>
+                            @endif
                         </span>
                         <span class="text-xs leading-none {{ $isHist ? 'text-[#f9dd9c] font-bold' : 'text-white/75 font-medium group-hover:text-white' }}">History</span>
                     </a>

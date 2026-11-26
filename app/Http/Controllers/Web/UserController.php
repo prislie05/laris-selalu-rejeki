@@ -5,13 +5,11 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UserCheckoutRequest;
 use App\Models\Cart;
-use App\Models\FinancialLedger;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Services\AuditLogger;
 use App\Services\ReceiptService;
-use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -224,8 +222,8 @@ class UserController extends Controller
                 'payment_method' => $paymentMethod,
                 'cash_received' => null,
                 'cash_change' => null,
-                'status' => 'paid',
-                'paid_at' => Carbon::now(),
+                'status' => 'pending',
+                'paid_at' => null,
                 'notes' => $notes,
             ]);
 
@@ -257,16 +255,6 @@ class UserController extends Controller
                 Cart::whereIn('id', $cartIdsToDelete)->delete();
             }
 
-            FinancialLedger::create([
-                'user_id' => $user->id,
-                'order_id' => $order->id,
-                'type' => 'income',
-                'category' => 'Penjualan Etalase',
-                'amount' => $totalAmount,
-                'description' => "Pembelian online {$order->order_number} ({$user->name})",
-                'transaction_date' => Carbon::today()->toDateString(),
-            ]);
-
             AuditLogger::log(
                 action: 'CHECKOUT_USER',
                 model: $order,
@@ -274,13 +262,14 @@ class UserController extends Controller
                     'order_number' => $order->order_number,
                     'total_amount' => $totalAmount,
                     'payment_method' => $paymentMethod,
+                    'status' => 'pending',
                 ]
             );
 
             return $order;
         });
 
-        return redirect()->route('user.history')->with('success', "Pembayaran Berhasil! Pesanan #{$order->order_number} telah Lunas.");
+        return redirect()->route('user.history')->with('success', "Pesanan #{$order->order_number} berhasil dibuat dengan status Belum Lunas. Menunggu konfirmasi pelunasan dari Seller.");
     }
 
     /**

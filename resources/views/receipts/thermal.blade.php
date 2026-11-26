@@ -55,7 +55,7 @@
         </tr>
         <tr>
             <td>Kasir:</td>
-            <td class="text-right">{{ $order->seller?->name ?? 'Online Self-Checkout' }}</td>
+            <td class="text-right">{{ $order->seller?->name ?? ($order->status === 'paid' ? 'Online Self-Checkout' : 'Menunggu Konfirmasi Seller') }}</td>
         </tr>
         <tr>
             <td>Plg:</td>
@@ -100,7 +100,11 @@
         @endif
         <tr>
             <td>Status:</td>
-            <td class="text-right font-bold" style="color: #418b24;">LUNAS</td>
+            @if($order->status === 'paid')
+                <td class="text-right font-bold" style="color: #418b24;">LUNAS</td>
+            @else
+                <td class="text-right font-bold" style="color: #870903;">BELUM LUNAS</td>
+            @endif
         </tr>
     </table>
 

@@ -34,6 +34,10 @@ Route::middleware('guest')->group(function () {
 
     Route::get('/reset-password', [AuthController::class, 'showResetPasswordForm'])->name('password.reset.form');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
+
+    // Google OAuth Authentication
+    Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('auth.google');
+    Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
 });
 
 // Authenticated common routes
@@ -64,6 +68,7 @@ Route::middleware(['auth', 'check.banned'])->group(function () {
         Route::post('/products/{id}/delete', [SellerController::class, 'destroyProduct'])->name('products.delete');
 
         Route::get('/history', [SellerController::class, 'history'])->name('history');
+        Route::post('/orders/{id}/mark-paid', [SellerController::class, 'markOrderPaid'])->name('orders.mark-paid');
         Route::get('/orders/{id}/receipt', [SellerController::class, 'downloadReceipt'])->name('receipt');
     });
 

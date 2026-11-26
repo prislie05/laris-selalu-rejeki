@@ -149,16 +149,10 @@
                     </div>
                 </div>
 
-                <div class="text-right flex-shrink-0 flex flex-col items-end gap-2">
+                <div class="text-right flex-shrink-0 flex flex-col items-end">
                     <span class="px-2.5 py-1 rounded-md text-[12px] font-bold uppercase text-white tabular-nums {{ $low->stock <= 0 ? 'bg-[#870903]' : 'bg-[#e90c00]' }}">
                         {{ $low->stock <= 0 ? 'HABIS (0)' : 'Sisa ' . $low->stock }}
                     </span>
-                    <a href="{{ route('seller.products') }}" class="text-[13px] font-semibold text-[#1a4734] hover:underline inline-flex items-center gap-1">
-                        <span>Restock</span>
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
-                        </svg>
-                    </a>
                 </div>
             </div>
         @empty

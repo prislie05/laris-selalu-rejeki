@@ -1,7 +1,26 @@
 @extends('layouts.mobile', ['title' => 'Riwayat Penjualan & Struk - Laris Selalu Rejeki', 'pageBg' => '#F7F7F5'])
 
 @section('content')
-<div class="pb-2 space-y-4">
+<div class="pb-2 space-y-4" x-data="{
+    settleModal: false,
+    settleOrder: null,
+    cashReceived: 0,
+
+    openSettleModal(ord) {
+        this.settleOrder = ord;
+        this.cashReceived = parseFloat(ord.total_amount) || 0;
+        this.settleModal = true;
+    },
+    get settleChange() {
+        if (!this.settleOrder) return 0;
+        let diff = (parseFloat(this.cashReceived) || 0) - (parseFloat(this.settleOrder.total_amount) || 0);
+        return diff >= 0 ? diff : 0;
+    },
+    get isSettleCashSufficient() {
+        if (!this.settleOrder) return false;
+        return (parseFloat(this.cashReceived) || 0) >= (parseFloat(this.settleOrder.total_amount) || 0);
+    }
+}">
 
     <!-- Header -->
     <div class="flex items-center justify-between pb-2.5 border-b border-neutral-200">
@@ -16,7 +35,36 @@
         </span>
     </div>
 
-    <!-- Struk Digital Sesaat Setelah Transaksi Kasir Berhasil -->
+    <!-- Filter Status Pembayaran -->
+    <div class="grid grid-cols-3 gap-1.5 bg-[#1a4734] p-1 rounded-xl">
+        <a
+            href="{{ route('seller.history') }}"
+            class="text-center min-h-[40px] px-2 py-1.5 text-[13px] rounded-lg transition-colors flex items-center justify-center gap-1 tabular-nums {{ empty($statusFilter) ? 'bg-[#f9dd9c] text-[#1a4734] font-bold' : 'text-white/80 hover:text-white font-medium' }}"
+        >
+            <span>Semua</span>
+            <span class="opacity-85">({{ $totalCount ?? $orders->count() }})</span>
+        </a>
+        <a
+            href="{{ route('seller.history', ['status' => 'pending']) }}"
+            class="text-center min-h-[40px] px-2 py-1.5 text-[13px] rounded-lg transition-colors flex items-center justify-center gap-1 tabular-nums {{ ($statusFilter ?? null) === 'pending' ? 'bg-[#f9dd9c] text-[#1a4734] font-bold' : 'text-white/80 hover:text-white font-medium' }}"
+        >
+            <span>Belum Lunas</span>
+            @if(($unpaidCount ?? 0) > 0)
+                <span class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-[#e90c00] text-white">
+                    {{ $unpaidCount }}
+                </span>
+            @endif
+        </a>
+        <a
+            href="{{ route('seller.history', ['status' => 'paid']) }}"
+            class="text-center min-h-[40px] px-2 py-1.5 text-[13px] rounded-lg transition-colors flex items-center justify-center gap-1 tabular-nums {{ ($statusFilter ?? null) === 'paid' ? 'bg-[#f9dd9c] text-[#1a4734] font-bold' : 'text-white/80 hover:text-white font-medium' }}"
+        >
+            <span>Lunas</span>
+            <span class="opacity-85">({{ $paidCount ?? 0 }})</span>
+        </a>
+    </div>
+
+    <!-- Struk Digital Sesaat Setelah Transaksi Kasir / Pelunasan Berhasil -->
     @if($highlightOrder)
         <div class="bg-white border-2 border-[#418b24] p-4 rounded-xl space-y-3.5">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
@@ -24,7 +72,7 @@
                     <svg class="w-5 h-5 text-[#418b24] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
-                    <span>Struk Kasir Diterbitkan</span>
+                    <span>{{ $highlightOrder->source === 'pos_cashier' ? 'Struk Kasir Diterbitkan' : 'Pesanan Telah Dilunaskan' }}</span>
                 </span>
                 <span class="text-[12px] font-semibold text-neutral-500 tabular-nums">{{ $highlightOrder->created_at->format('H:i:s') }}</span>
             </div>
@@ -86,29 +134,45 @@
     <!-- All Orders List -->
     <div class="space-y-3">
         @forelse($orders as $ord)
-            <div class="bg-white rounded-xl border border-neutral-200 p-4 space-y-3">
+            @php $isPaid = $ord->status === 'paid'; @endphp
+            <div class="bg-white rounded-xl border {{ $isPaid ? 'border-neutral-200' : 'border-[#870903]/40 bg-[#870903]/[0.02]' }} p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                     <div>
                         <span class="font-bold text-[15px] text-[#1a4734] tabular-nums block">#{{ $ord->order_number }}</span>
-                        <div class="flex items-center gap-2 text-[12px] text-neutral-500 mt-0.5">
+                        <div class="flex flex-wrap items-center gap-2 text-[12px] text-neutral-500 mt-0.5">
                             <span class="font-medium tabular-nums">{{ $ord->created_at->format('d/m/Y H:i') }}</span>
                             <span>&bull;</span>
                             <span class="font-bold px-2 py-0.5 rounded-md text-[11px] {{ $ord->source === 'pos_cashier' ? 'bg-[#f9dd9c] text-[#1a4734]' : 'bg-[#1a4734]/10 text-[#1a4734]' }}">
                                 {{ $ord->source === 'pos_cashier' ? 'Kasir POS' : 'Checkout User' }}
                             </span>
+                            <span class="font-bold px-2 py-0.5 rounded-md text-[11px] bg-neutral-100 text-[#171717]">
+                                {{ strtoupper($ord->payment_method) }}
+                            </span>
                         </div>
                     </div>
-                    <span class="px-2.5 py-1 rounded-md font-bold text-[12px] bg-[#418b24] text-white tracking-wide inline-flex items-center gap-1">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-                        </svg>
-                        <span>LUNAS</span>
-                    </span>
+                    @if($isPaid)
+                        <span class="px-2.5 py-1 rounded-md font-bold text-[12px] bg-[#418b24] text-white tracking-wide inline-flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                            </svg>
+                            <span>LUNAS</span>
+                        </span>
+                    @else
+                        <span class="px-2.5 py-1 rounded-md font-bold text-[12px] bg-[#870903] text-white tracking-wide inline-flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            <span>BELUM LUNAS</span>
+                        </span>
+                    @endif
                 </div>
 
                 <div class="bg-[#F7F7F5] rounded-lg p-3 text-[14px] space-y-1.5 border border-neutral-100">
-                    <div class="text-[13px] text-neutral-600 pb-1 border-b border-neutral-200/70">
-                        Pelanggan: <span class="font-semibold text-[#171717]">{{ $ord->customer_name ?: ($ord->user?->name ?? 'Walk-In') }}</span>
+                    <div class="flex flex-wrap justify-between gap-2 text-[13px] text-neutral-600 pb-1 border-b border-neutral-200/70">
+                        <span>Pelanggan: <span class="font-semibold text-[#171717]">{{ $ord->customer_name ?: ($ord->user?->name ?? 'Walk-In') }}</span></span>
+                        @if($ord->seller)
+                            <span>Seller: <span class="font-semibold text-[#1a4734]">{{ $ord->seller->name }}</span></span>
+                        @endif
                     </div>
                     @foreach($ord->items as $item)
                         <div class="flex justify-between items-center text-[#171717] gap-2">
@@ -122,21 +186,51 @@
 
                 <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <span class="text-[12px] text-neutral-500 block font-medium">Total Transaksi</span>
+                        <span class="text-[12px] text-neutral-500 block font-medium">{{ $isPaid ? 'Total Transaksi' : 'Total Tagihan' }}</span>
                         <span class="text-[19px] font-extrabold text-[#e90c00] tabular-nums">
                             Rp {{ number_format($ord->total_amount, 0, ',', '.') }}
                         </span>
                     </div>
 
-                    <a
-                        href="{{ route('seller.receipt', $ord->id) }}"
-                        class="bg-[#1a4734] text-white hover:opacity-95 active:scale-[0.98] px-4 min-h-[42px] py-2 rounded-lg font-semibold text-[14px] inline-flex items-center gap-1.5 transition-all"
-                    >
-                        <svg class="w-4 h-4 text-[#f9dd9c] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                        </svg>
-                        <span>Download Struk</span>
-                    </a>
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if(!$isPaid)
+                            @if($ord->payment_method === 'cash')
+                                <button
+                                    type="button"
+                                    @click="openSettleModal({{ json_encode(['id' => $ord->id, 'order_number' => $ord->order_number, 'total_amount' => (float) $ord->total_amount, 'customer_name' => $ord->customer_name ?: ($ord->user?->name ?? 'Pelanggan')]) }})"
+                                    class="bg-[#418b24] text-white hover:opacity-95 active:scale-[0.98] px-4 min-h-[42px] py-2 rounded-lg font-bold text-[14px] inline-flex items-center gap-1.5 transition-all"
+                                >
+                                    <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                    <span>Lunaskan</span>
+                                </button>
+                            @else
+                                <form action="{{ route('seller.orders.mark-paid', $ord->id) }}" method="POST">
+                                    @csrf
+                                    <button
+                                        type="submit"
+                                        class="bg-[#418b24] text-white hover:opacity-95 active:scale-[0.98] px-4 min-h-[42px] py-2 rounded-lg font-bold text-[14px] inline-flex items-center gap-1.5 transition-all"
+                                    >
+                                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                        </svg>
+                                        <span>Lunaskan</span>
+                                    </button>
+                                </form>
+                            @endif
+                        @endif
+
+                        <a
+                            href="{{ route('seller.receipt', $ord->id) }}"
+                            class="{{ $isPaid ? 'bg-[#1a4734] text-white' : 'bg-neutral-100 border border-neutral-300 text-[#171717]' }} hover:opacity-95 active:scale-[0.98] px-3.5 min-h-[42px] py-2 rounded-lg font-semibold text-[13px] inline-flex items-center gap-1.5 transition-all"
+                        >
+                            <svg class="w-4 h-4 {{ $isPaid ? 'text-[#f9dd9c]' : 'text-[#1a4734]' }} flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <span>Struk</span>
+                        </a>
+                    </div>
                 </div>
             </div>
         @empty
@@ -147,9 +241,86 @@
                     </svg>
                 </div>
                 <p class="font-bold text-[17px] text-[#171717]">Belum Ada Riwayat Penjualan</p>
-                <p class="text-[14px] text-neutral-500 leading-relaxed mt-1">Seluruh transaksi kasir dan pesanan mandiri akan tercatat di sini.</p>
+                <p class="text-[14px] text-neutral-500 leading-relaxed mt-1">Seluruh transaksi kasir dan pesanan pelanggan akan tercatat di sini.</p>
             </div>
         @endforelse
+    </div>
+
+    <!-- Modal Konfirmasi Pelunasan Tunai Seller -->
+    <div
+        x-cloak
+        x-show="settleModal"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4 py-6"
+        @click.self="settleModal = false"
+    >
+        <div class="bg-white border border-neutral-200 w-full max-w-[420px] rounded-xl overflow-hidden text-[#171717]">
+            <div class="bg-[#1a4734] text-white px-5 py-4 flex items-center justify-between">
+                <h3 class="font-bold text-[17px] tracking-tight">Konfirmasi Pelunasan Tunai</h3>
+                <button type="button" @click="settleModal = false" class="w-9 h-9 rounded-lg text-white/80 hover:text-white hover:bg-white/10 flex items-center justify-center" aria-label="Tutup">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <template x-if="settleOrder">
+                <form :action="'{{ url('seller/orders') }}/' + settleOrder.id + '/mark-paid'" method="POST" class="p-5 space-y-4">
+                    @csrf
+
+                    <div class="bg-[#f9dd9c]/35 border border-[#1a4734]/15 rounded-xl p-3.5 space-y-1.5">
+                        <div class="flex justify-between items-center text-[13px] text-neutral-600">
+                            <span>No. Pesanan</span>
+                            <span class="font-bold text-[#1a4734] tabular-nums" x-text="'#' + settleOrder.order_number"></span>
+                        </div>
+                        <div class="flex justify-between items-center text-[13px] text-neutral-600">
+                            <span>Pelanggan</span>
+                            <span class="font-semibold text-[#171717]" x-text="settleOrder.customer_name"></span>
+                        </div>
+                        <div class="flex justify-between items-center pt-1.5 border-t border-[#1a4734]/10">
+                            <span class="font-bold text-[14px] text-[#1a4734]">Total Tagihan</span>
+                            <span class="font-extrabold text-[20px] text-[#e90c00] tabular-nums" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(settleOrder.total_amount)"></span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[14px] font-semibold text-[#171717] mb-1.5">Jumlah Uang Diterima (Rp)</label>
+                        <input
+                            type="number"
+                            name="cash_received"
+                            x-model="cashReceived"
+                            min="0"
+                            step="500"
+                            required
+                            class="w-full h-11 bg-[#F7F7F5] border border-neutral-300 px-3.5 rounded-lg text-[17px] font-bold text-[#171717] tabular-nums focus:bg-white focus:border-[#1a4734] focus:outline-none"
+                        >
+                    </div>
+
+                    <div class="flex justify-between items-center text-[14px] bg-[#F7F7F5] px-3.5 py-2.5 rounded-lg border border-neutral-200">
+                        <span class="font-semibold text-neutral-600">Kembalian</span>
+                        <span class="font-extrabold text-[17px] tabular-nums" :class="isSettleCashSufficient ? 'text-[#418b24]' : 'text-[#870903]'">
+                            Rp <span x-text="new Intl.NumberFormat('id-ID').format(settleChange)"></span>
+                        </span>
+                    </div>
+
+                    <div class="flex gap-2.5 pt-1">
+                        <button
+                            type="submit"
+                            :disabled="!isSettleCashSufficient"
+                            class="flex-1 bg-[#418b24] text-white min-h-[46px] py-2.5 px-4 rounded-lg font-bold text-[15px] hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                            Konfirmasi Lunas
+                        </button>
+                        <button
+                            type="button"
+                            @click="settleModal = false"
+                            class="bg-neutral-100 border border-neutral-300 text-[#171717] px-4 min-h-[46px] py-2.5 rounded-lg font-semibold text-[14px] hover:bg-neutral-200"
+                        >
+                            Batal
+                        </button>
+                    </div>
+                </form>
+            </template>
+        </div>
     </div>
 
 </div>

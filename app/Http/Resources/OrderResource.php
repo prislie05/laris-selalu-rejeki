@@ -29,6 +29,7 @@ class OrderResource extends JsonResource
             'cash_change' => $this->cash_change !== null ? (float) $this->cash_change : null,
             'formatted_cash_change' => $this->cash_change !== null ? 'Rp ' . number_format((float) $this->cash_change, 0, ',', '.') : null,
             'status' => $this->status,
+            'status_label' => $this->status === 'paid' ? 'LUNAS' : ($this->status === 'cancelled' ? 'DIBATALKAN' : 'BELUM LUNAS'),
             'paid_at' => $this->paid_at?->toIso8601String(),
             'notes' => $this->notes,
             'items' => OrderItemResource::collection($this->whenLoaded('items')),

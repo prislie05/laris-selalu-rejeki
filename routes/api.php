@@ -55,6 +55,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/pos/checkout', [PosController::class, 'checkout']);
     });
 
+    // Seller-only Order Payment Settlement
+    Route::middleware(['auth:sanctum', 'role:seller'])->group(function () {
+        Route::post('/orders/{id}/mark-paid', [OrderController::class, 'markPaid']);
+    });
+
     // 6. Admin Only Financial Ledger & Store Management
     Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(function () {
         Route::get('/financial-ledgers', [FinancialLedgerController::class, 'index']);
