@@ -86,4 +86,31 @@ class Order extends Model
     {
         return $this->hasOne(FinancialLedger::class);
     }
+
+    /**
+     * Build structured receipt payload for thermal printing and UI actions.
+     *
+     * @return array<string, mixed>
+     */
+    public function toReceiptPayload(): array
+    {
+        return [
+            'id' => $this->id,
+            'order_number' => $this->order_number,
+            'customer_name' => $this->customer_name ?: ($this->user?->name ?? 'Pelanggan'),
+            'seller_name' => $this->seller?->name ?? ($this->status === 'paid' ? 'Online Self-Checkout' : 'Menunggu Seller'),
+            'payment_method' => strtoupper($this->payment_method),
+            'total_amount' => (float) $this->total_amount,
+            'cash_received' => $this->cash_received !== null ? (float) $this->cash_received : null,
+            'cash_change' => $this->cash_change !== null ? (float) $this->cash_change : null,
+            'status' => $this->status,
+            'created_at' => $this->created_at?->format('d/m/Y H:i') ?? '',
+            'items' => $this->items->map(static fn (OrderItem $item): array => [
+                'name' => $item->product_name,
+                'quantity' => (int) $item->quantity,
+                'unit_price' => (float) $item->unit_price,
+                'subtotal' => (float) $item->subtotal,
+            ])->values()->all(),
+        ];
+    }
 }

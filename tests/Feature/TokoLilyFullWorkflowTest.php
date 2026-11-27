@@ -161,7 +161,7 @@ class TokoLilyFullWorkflowTest extends TestCase
         $this->assertEquals($initialStock - 2, $product->stock);
 
         // Verify order created and defaults to unpaid (pending / belum lunas)
-        $order = Order::where('user_id', $user->id)->latest()->first();
+        $order = Order::where('user_id', $user->id)->latest('id')->first();
         $this->assertNotNull($order);
         $this->assertEquals('pending', $order->status);
         $this->assertNull($order->paid_at);
@@ -389,7 +389,7 @@ class TokoLilyFullWorkflowTest extends TestCase
             'payment_method' => 'cash',
         ])->assertRedirect(route('user.history'));
 
-        $order = Order::where('user_id', $user->id)->latest()->first();
+        $order = Order::where('user_id', $user->id)->latest('id')->first();
         $this->assertNotNull($order);
         $this->assertEquals('pending', $order->status);
         $this->assertNull($order->paid_at);
@@ -506,5 +506,147 @@ class TokoLilyFullWorkflowTest extends TestCase
             'email' => 'pembelibaru@gmail.com',
             'role' => 'user',
         ]);
+    }
+
+    /**
+     * Test User can cancel an unpaid order from History and Seller sees it in Cancelled history.
+     */
+    public function test_user_can_cancel_unpaid_order_and_seller_sees_cancelled_history(): void
+    {
+        $user = User::where('role', 'user')->first();
+        $seller = User::where('role', 'seller')->first();
+        $product = Product::where('stock', '>=', 5)->first();
+        $initialStock = $product->stock;
+
+        // 1. User places a pending (unpaid) order
+        $this->actingAs($user)->post('/user/checkout', [
+            'product_id' => $product->id,
+            'quantity' => 2,
+            'payment_method' => 'qris',
+        ])->assertRedirect(route('user.history'));
+
+        $product->refresh();
+        $this->assertEquals($initialStock - 2, $product->stock);
+
+        $order = Order::where('user_id', $user->id)->latest('id')->first();
+        $this->assertNotNull($order);
+        $this->assertEquals('pending', $order->status);
+
+        // User history displays cancel button and printer controls
+        $this->actingAs($user)->get('/user/history')
+            ->assertStatus(200)
+            ->assertSee('Batalkan')
+            ->assertSee('Bluetooth Print')
+            ->assertSee('Kabel Print')
+            ->assertSee('Download Struk');
+
+        // 2. User cancels the unpaid order from history
+        $this->actingAs($user)
+            ->post("/user/orders/{$order->id}/cancel")
+            ->assertRedirect(route('user.history'));
+
+        $order->refresh();
+        $product->refresh();
+
+        $this->assertEquals('cancelled', $order->status);
+        $this->assertEquals($initialStock, $product->stock);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'ORDER_CANCELLED_USER',
+            'model_id' => $order->id,
+        ]);
+
+        // 3. User history reflects CANCELLED without Batalkan/Download Struk button
+        $this->actingAs($user)->get('/user/history')
+            ->assertStatus(200)
+            ->assertSee('CANCELLED')
+            ->assertDontSee("user/orders/{$order->id}/cancel");
+
+        // 4. Seller history displays Cancelled tab & order in cancelled history
+        $this->actingAs($seller)->get('/seller/history?status=cancelled')
+            ->assertStatus(200)
+            ->assertSee($order->order_number)
+            ->assertSee('CANCELLED')
+            ->assertSee('Dibatalkan oleh pembeli');
+
+        // Seller cannot mark a cancelled order as paid
+        $this->actingAs($seller)
+            ->post("/seller/orders/{$order->id}/mark-paid")
+            ->assertRedirect();
+
+        $this->assertEquals('cancelled', $order->fresh()->status);
+    }
+
+    /**
+     * Test User cannot cancel paid orders or orders belonging to other users.
+     */
+    public function test_user_cannot_cancel_paid_or_other_users_order(): void
+    {
+        $user = User::where('role', 'user')->first();
+        $seller = User::where('role', 'seller')->first();
+        $otherUser = User::factory()->create(['role' => 'user']);
+        $product = Product::where('stock', '>=', 5)->first();
+        $initialStock = $product->stock;
+
+        // Create and settle an order for $user
+        $this->actingAs($user)->post('/user/checkout', [
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'payment_method' => 'qris',
+        ]);
+        $paidOrder = Order::where('user_id', $user->id)->latest('id')->first();
+
+        $this->actingAs($seller)->post("/seller/orders/{$paidOrder->id}/mark-paid");
+        $this->assertEquals('paid', $paidOrder->fresh()->status);
+
+        // User cannot cancel paid order via Web
+        $this->actingAs($user)
+            ->post("/user/orders/{$paidOrder->id}/cancel")
+            ->assertRedirect();
+
+        $this->assertEquals('paid', $paidOrder->fresh()->status);
+        $this->assertEquals($initialStock - 1, $product->fresh()->stock);
+
+        // Create a pending order for $user and test API/ownership guards
+        $this->actingAs($user)->post('/user/checkout', [
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'payment_method' => 'cash',
+        ]);
+        $pendingOrder = Order::where('user_id', $user->id)->latest('id')->first();
+
+        // Other user cannot cancel $user's pending order
+        $this->actingAs($otherUser)
+            ->post("/user/orders/{$pendingOrder->id}/cancel")
+            ->assertStatus(404);
+
+        $this->assertEquals('pending', $pendingOrder->fresh()->status);
+
+        // API: Reset web guard before using Bearer token so Sanctum resolves $user
+        $this->app['auth']->forgetGuards();
+        $token = $user->createToken('cancel-test')->plainTextToken;
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/v1/orders/{$paidOrder->id}/cancel")
+            ->assertStatus(422);
+
+        // API: User can cancel their own pending order (200) and print mode renders thermal HTML
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/v1/orders/{$pendingOrder->id}/cancel")
+            ->assertStatus(200)
+            ->assertJsonPath('data.order.status', 'cancelled')
+            ->assertJsonPath('data.order.status_label', 'DIBATALKAN');
+
+        $this->assertEquals($initialStock - 1, $product->fresh()->stock);
+
+        $this->actingAs($user)
+            ->get("/user/orders/{$paidOrder->id}/receipt?mode=print")
+            ->assertStatus(200)
+            ->assertSee('Mode Cetak Thermal')
+            ->assertSee('window.print()');
+
+        $this->actingAs($seller)
+            ->get("/seller/orders/{$paidOrder->id}/receipt?mode=print")
+            ->assertStatus(200)
+            ->assertSee('Mode Cetak Thermal')
+            ->assertSee('LUNAS');
     }
 }

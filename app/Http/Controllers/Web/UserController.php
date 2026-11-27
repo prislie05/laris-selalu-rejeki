@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Services\AuditLogger;
+use App\Services\OrderService;
 use App\Services\ReceiptService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use InvalidArgumentException;
 
 class UserController extends Controller
 {
@@ -277,7 +279,7 @@ class UserController extends Controller
      */
     public function history(): View
     {
-        $orders = Order::with('items')
+        $orders = Order::with(['items', 'seller', 'user'])
             ->where('user_id', Auth::id())
             ->orderBy('id', 'desc')
             ->get();
@@ -286,13 +288,29 @@ class UserController extends Controller
     }
 
     /**
-     * Download receipt PDF for user order.
+     * Cancel an unpaid (pending) order owned by the authenticated user.
      */
-    public function downloadReceipt(int $id, ReceiptService $receiptService): mixed
+    public function cancelOrder(int $id, OrderService $orderService): RedirectResponse
     {
         $order = Order::where('user_id', Auth::id())->findOrFail($id);
-        $pdf = $receiptService->generatePdf($order);
 
-        return $pdf->download("struk-{$order->order_number}.pdf");
+        try {
+            $cancelled = $orderService->cancelByUser($order, Auth::user());
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('user.history')
+            ->with('success', "Pesanan #{$cancelled->order_number} berhasil dibatalkan dan stok barang dikembalikan.");
+    }
+
+    /**
+     * Download receipt PDF or render thermal print view for user order.
+     */
+    public function downloadReceipt(Request $request, int $id, ReceiptService $receiptService): mixed
+    {
+        $order = Order::where('user_id', Auth::id())->findOrFail($id);
+
+        return $receiptService->buildReceiptResponse($order, $request->query('mode'));
     }
 }

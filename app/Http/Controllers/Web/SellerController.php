@@ -235,7 +235,7 @@ class SellerController extends Controller
             $query->where('source', $request->input('source'));
         }
 
-        if ($statusFilter && in_array($statusFilter, ['pending', 'paid'], true)) {
+        if ($statusFilter && in_array($statusFilter, ['pending', 'paid', 'cancelled'], true)) {
             $query->where('status', $statusFilter);
         }
 
@@ -244,6 +244,7 @@ class SellerController extends Controller
         $totalCount = Order::count();
         $unpaidCount = Order::where('status', 'pending')->count();
         $paidCount = Order::where('status', 'paid')->count();
+        $cancelledCount = Order::where('status', 'cancelled')->count();
 
         $highlightOrderId = session('last_order_id');
         $highlightOrder = $highlightOrderId ? Order::with(['items', 'seller', 'user'])->find($highlightOrderId) : null;
@@ -254,7 +255,8 @@ class SellerController extends Controller
             'statusFilter',
             'totalCount',
             'unpaidCount',
-            'paidCount'
+            'paidCount',
+            'cancelledCount'
         ));
     }
 
@@ -282,13 +284,12 @@ class SellerController extends Controller
     }
 
     /**
-     * Download receipt PDF.
+     * Download receipt PDF or render thermal print view.
      */
-    public function downloadReceipt(int $id, ReceiptService $receiptService): mixed
+    public function downloadReceipt(Request $request, int $id, ReceiptService $receiptService): mixed
     {
         $order = Order::findOrFail($id);
-        $pdf = $receiptService->generatePdf($order);
 
-        return $pdf->download("struk-{$order->order_number}.pdf");
+        return $receiptService->buildReceiptResponse($order, $request->query('mode'));
     }
 }

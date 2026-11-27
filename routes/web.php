@@ -54,6 +54,7 @@ Route::middleware(['auth', 'check.banned'])->group(function () {
         Route::post('/cart/{id}/delete', [UserController::class, 'removeFromCart'])->name('cart.delete');
         Route::post('/checkout', [UserController::class, 'checkout'])->name('checkout');
         Route::get('/history', [UserController::class, 'history'])->name('history');
+        Route::post('/orders/{id}/cancel', [UserController::class, 'cancelOrder'])->name('orders.cancel');
         Route::get('/orders/{id}/receipt', [UserController::class, 'downloadReceipt'])->name('receipt');
     });
 

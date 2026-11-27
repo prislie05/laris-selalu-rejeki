@@ -81,7 +81,7 @@
                 </div>
 
                 <!-- Admin Action Buttons for Account Management -->
-                @if($u->id !== Auth::id())
+                @if($u->id !== \Illuminate\Support\Facades\Auth::id())
                     <div class="mt-3.5 pt-3 border-t border-neutral-100 grid grid-cols-3 gap-2 text-center">
                         <!-- 1. Ubah Role -->
                         <button

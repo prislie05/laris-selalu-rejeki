@@ -35,9 +35,44 @@
             padding: 2px 0;
             vertical-align: top;
         }
+        .print-toolbar {
+            background: #1a4734;
+            color: #fff;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+            border-radius: 6px;
+            font-family: sans-serif;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .print-toolbar-btn {
+            background: #f9dd9c;
+            color: #1a4734;
+            border: 0;
+            border-radius: 4px;
+            padding: 6px 10px;
+            font-weight: bold;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 11px;
+        }
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+        }
     </style>
 </head>
 <body>
+    @if(!empty($autoPrint))
+        <div class="print-toolbar no-print">
+            <span>Mode Cetak Thermal</span>
+            <button type="button" class="print-toolbar-btn" onclick="window.print()">Cetak Sekarang</button>
+        </div>
+    @endif
     <div class="text-center font-bold" style="font-size: 14px;">Laris Selalu Rejeki</div>
     <div class="text-center" style="font-size: 10px;">Jl. Sembako Makmur No. 88, Lily City</div>
     <div class="text-center" style="font-size: 10px;">Telp / WA: 0823-2866-5123</div>
@@ -102,6 +137,8 @@
             <td>Status:</td>
             @if($order->status === 'paid')
                 <td class="text-right font-bold" style="color: #418b24;">LUNAS</td>
+            @elseif($order->status === 'cancelled')
+                <td class="text-right font-bold" style="color: #525252;">DIBATALKAN</td>
             @else
                 <td class="text-right font-bold" style="color: #870903;">BELUM LUNAS</td>
             @endif
@@ -116,5 +153,13 @@
         tidak dapat ditukar/dikembalikan.<br>
         Simpan struk ini sebagai bukti sah.
     </div>
+
+    @if(!empty($autoPrint))
+        <script>
+            window.addEventListener('load', function () {
+                window.print();
+            });
+        </script>
+    @endif
 </body>
 </html>

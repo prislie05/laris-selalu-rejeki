@@ -95,7 +95,7 @@
                 <div class="py-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="font-bold text-[#1a4734] text-[15px] tabular-nums">#{{ $ord->order_number }}</span>
-                        <span class="font-bold text-[16px] text-[#418b24] tabular-nums">
+                        <span class="font-bold text-[16px] tabular-nums {{ $ord->status === 'cancelled' ? 'line-through text-neutral-400' : 'text-[#418b24]' }}">
                             Rp {{ number_format($ord->total_amount, 0, ',', '.') }}
                         </span>
                     </div>
@@ -103,9 +103,13 @@
                     <div class="flex flex-wrap items-center justify-between text-[12px] text-neutral-500 mt-1 gap-1.5">
                         <span class="font-medium tabular-nums">{{ $ord->created_at->format('d/m/Y H:i') }}</span>
                         <div class="flex items-center gap-1.5">
-                            <span class="px-2 py-0.5 rounded-md font-bold text-[11px] text-white {{ $ord->status === 'paid' ? 'bg-[#418b24]' : 'bg-[#870903]' }}">
-                                {{ $ord->status === 'paid' ? 'LUNAS' : 'BELUM LUNAS' }}
-                            </span>
+                            @if($ord->status === 'paid')
+                                <span class="px-2 py-0.5 rounded-md font-bold text-[11px] text-white bg-[#418b24]">LUNAS</span>
+                            @elseif($ord->status === 'cancelled')
+                                <span class="px-2 py-0.5 rounded-md font-bold text-[11px] text-white bg-neutral-600">CANCELLED</span>
+                            @else
+                                <span class="px-2 py-0.5 rounded-md font-bold text-[11px] text-white bg-[#870903]">BELUM LUNAS</span>
+                            @endif
                             <span class="px-2 py-0.5 rounded-md font-bold text-[11px] {{ $ord->source === 'pos_cashier' ? 'bg-[#f9dd9c] text-[#1a4734]' : 'bg-[#1a4734]/10 text-[#1a4734]' }}">
                                 {{ $ord->source === 'pos_cashier' ? 'Kasir POS' : 'User Checkout' }}
                             </span>

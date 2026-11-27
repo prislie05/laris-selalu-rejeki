@@ -1,26 +1,14 @@
 @extends('layouts.mobile', ['title' => 'Riwayat Penjualan & Struk - Laris Selalu Rejeki', 'pageBg' => '#F7F7F5'])
 
 @section('content')
-<div class="pb-2 space-y-4" x-data="{
-    settleModal: false,
-    settleOrder: null,
-    cashReceived: 0,
-
-    openSettleModal(ord) {
-        this.settleOrder = ord;
-        this.cashReceived = parseFloat(ord.total_amount) || 0;
-        this.settleModal = true;
-    },
-    get settleChange() {
-        if (!this.settleOrder) return 0;
-        let diff = (parseFloat(this.cashReceived) || 0) - (parseFloat(this.settleOrder.total_amount) || 0);
-        return diff >= 0 ? diff : 0;
-    },
-    get isSettleCashSufficient() {
-        if (!this.settleOrder) return false;
-        return (parseFloat(this.cashReceived) || 0) >= (parseFloat(this.settleOrder.total_amount) || 0);
-    }
-}">
+<div
+    class="pb-2 space-y-4"
+    @if($highlightOrder)
+        data-auto-highlight-url="{{ route('seller.receipt', $highlightOrder->id) }}"
+        data-auto-highlight-order="{{ json_encode($highlightOrder->toReceiptPayload()) }}"
+    @endif
+    x-data="lsrHistoryController()"
+>
 
     <!-- Header -->
     <div class="flex items-center justify-between pb-2.5 border-b border-neutral-200">
@@ -35,8 +23,8 @@
         </span>
     </div>
 
-    <!-- Filter Status Pembayaran -->
-    <div class="grid grid-cols-3 gap-1.5 bg-[#1a4734] p-1 rounded-xl">
+    <!-- Filter Status Pembayaran & Cancelled -->
+    <div class="grid grid-cols-2 gap-1.5 bg-[#1a4734] p-1.5 rounded-xl">
         <a
             href="{{ route('seller.history') }}"
             class="text-center min-h-[40px] px-2 py-1.5 text-[13px] rounded-lg transition-colors flex items-center justify-center gap-1 tabular-nums {{ empty($statusFilter) ? 'bg-[#f9dd9c] text-[#1a4734] font-bold' : 'text-white/80 hover:text-white font-medium' }}"
@@ -62,10 +50,27 @@
             <span>Lunas</span>
             <span class="opacity-85">({{ $paidCount ?? 0 }})</span>
         </a>
+        <a
+            href="{{ route('seller.history', ['status' => 'cancelled']) }}"
+            class="text-center min-h-[40px] px-2 py-1.5 text-[13px] rounded-lg transition-colors flex items-center justify-center gap-1 tabular-nums {{ ($statusFilter ?? null) === 'cancelled' ? 'bg-[#f9dd9c] text-[#1a4734] font-bold' : 'text-white/80 hover:text-white font-medium' }}"
+        >
+            <span>Cancelled</span>
+            @if(($cancelledCount ?? 0) > 0)
+                <span class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-[#870903] text-white">
+                    {{ $cancelledCount }}
+                </span>
+            @else
+                <span class="opacity-85">(0)</span>
+            @endif
+        </a>
     </div>
+
+    <!-- Printer Connection Bar & Modal -->
+    @include('partials.printer-controls')
 
     <!-- Struk Digital Sesaat Setelah Transaksi Kasir / Pelunasan Berhasil -->
     @if($highlightOrder)
+        @php $highlightPayload = json_encode($highlightOrder->toReceiptPayload()); @endphp
         <div class="bg-white border-2 border-[#418b24] p-4 rounded-xl space-y-3.5">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                 <span class="text-[15px] font-bold text-[#418b24] flex items-center gap-1.5">
@@ -119,23 +124,46 @@
                 @endif
             </div>
 
-            <a
-                href="{{ route('seller.receipt', $highlightOrder->id) }}"
-                class="w-full bg-[#1a4734] text-white min-h-[44px] py-2.5 px-4 rounded-lg font-semibold text-[14px] flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition-all"
-            >
-                <svg class="w-5 h-5 text-[#f9dd9c] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                </svg>
-                <span>Download Struk Pembayaran (PDF)</span>
-            </a>
+            <div class="flex gap-2">
+                <button
+                    type="button"
+                    data-download-url="{{ route('seller.receipt', $highlightOrder->id) }}"
+                    data-order="{{ $highlightPayload }}"
+                    @click="handleDownloadReceipt($el)"
+                    class="flex-1 bg-[#1a4734] text-white min-h-[44px] py-2.5 px-4 rounded-lg font-semibold text-[14px] flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition-all"
+                >
+                    <svg class="w-5 h-5 text-[#f9dd9c] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    <span>Download Struk Pembayaran (PDF)</span>
+                </button>
+                <button
+                    type="button"
+                    x-cloak
+                    x-show="printerConnected"
+                    data-download-url="{{ route('seller.receipt', $highlightOrder->id) }}"
+                    @click="handlePrintReceipt($el)"
+                    class="bg-[#f9dd9c] text-[#1a4734] min-h-[44px] px-3.5 rounded-lg font-bold text-[13px] flex items-center justify-center gap-1.5 hover:opacity-95"
+                >
+                    <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.85" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                    </svg>
+                    <span>Cetak</span>
+                </button>
+            </div>
         </div>
     @endif
 
     <!-- All Orders List -->
     <div class="space-y-3">
         @forelse($orders as $ord)
-            @php $isPaid = $ord->status === 'paid'; @endphp
-            <div class="bg-white rounded-xl border {{ $isPaid ? 'border-neutral-200' : 'border-[#870903]/40 bg-[#870903]/[0.02]' }} p-4 space-y-3">
+            @php
+                $isPaid = $ord->status === 'paid';
+                $isCancelled = $ord->status === 'cancelled';
+                $isPending = $ord->status === 'pending';
+                $orderPayload = json_encode($ord->toReceiptPayload());
+            @endphp
+            <div class="bg-white rounded-xl border {{ $isPaid ? 'border-neutral-200' : ($isCancelled ? 'border-neutral-300 bg-neutral-50/75' : 'border-[#870903]/40 bg-[#870903]/[0.02]') }} p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-neutral-100">
                     <div>
                         <span class="font-bold text-[15px] text-[#1a4734] tabular-nums block">#{{ $ord->order_number }}</span>
@@ -156,6 +184,13 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                             </svg>
                             <span>LUNAS</span>
+                        </span>
+                    @elseif($isCancelled)
+                        <span class="px-2.5 py-1 rounded-md font-bold text-[12px] bg-neutral-600 text-white tracking-wide inline-flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                            <span>CANCELLED</span>
                         </span>
                     @else
                         <span class="px-2.5 py-1 rounded-md font-bold text-[12px] bg-[#870903] text-white tracking-wide inline-flex items-center gap-1">
@@ -184,20 +219,32 @@
                     @endforeach
                 </div>
 
+                @if($isCancelled)
+                    <div class="bg-neutral-100 border border-neutral-200 rounded-lg px-3 py-2 text-[12px] font-medium text-neutral-600 flex items-center gap-2">
+                        <svg class="w-4 h-4 flex-shrink-0 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span>Dibatalkan oleh pembeli pada {{ $ord->updated_at->format('d/m/Y H:i') }}. Stok barang sudah dikembalikan.</span>
+                    </div>
+                @endif
+
                 <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <span class="text-[12px] text-neutral-500 block font-medium">{{ $isPaid ? 'Total Transaksi' : 'Total Tagihan' }}</span>
-                        <span class="text-[19px] font-extrabold text-[#e90c00] tabular-nums">
+                        <span class="text-[12px] text-neutral-500 block font-medium">
+                            {{ $isPaid ? 'Total Transaksi' : ($isCancelled ? 'Total Dibatalkan' : 'Total Tagihan') }}
+                        </span>
+                        <span class="text-[19px] font-extrabold tabular-nums {{ $isCancelled ? 'line-through text-neutral-400' : 'text-[#e90c00]' }}">
                             Rp {{ number_format($ord->total_amount, 0, ',', '.') }}
                         </span>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        @if(!$isPaid)
+                        @if($isPending)
                             @if($ord->payment_method === 'cash')
                                 <button
                                     type="button"
-                                    @click="openSettleModal({{ json_encode(['id' => $ord->id, 'order_number' => $ord->order_number, 'total_amount' => (float) $ord->total_amount, 'customer_name' => $ord->customer_name ?: ($ord->user?->name ?? 'Pelanggan')]) }})"
+                                    data-order="{{ json_encode(['id' => $ord->id, 'order_number' => $ord->order_number, 'total_amount' => (float) $ord->total_amount, 'customer_name' => $ord->customer_name ?: ($ord->user?->name ?? 'Pelanggan')]) }}"
+                                    @click="openSettleModal($el)"
                                     class="bg-[#418b24] text-white hover:opacity-95 active:scale-[0.98] px-4 min-h-[42px] py-2 rounded-lg font-bold text-[14px] inline-flex items-center gap-1.5 transition-all"
                                 >
                                     <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2" aria-hidden="true">
@@ -221,15 +268,35 @@
                             @endif
                         @endif
 
-                        <a
-                            href="{{ route('seller.receipt', $ord->id) }}"
-                            class="{{ $isPaid ? 'bg-[#1a4734] text-white' : 'bg-neutral-100 border border-neutral-300 text-[#171717]' }} hover:opacity-95 active:scale-[0.98] px-3.5 min-h-[42px] py-2 rounded-lg font-semibold text-[13px] inline-flex items-center gap-1.5 transition-all"
-                        >
-                            <svg class="w-4 h-4 {{ $isPaid ? 'text-[#f9dd9c]' : 'text-[#1a4734]' }} flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                            </svg>
-                            <span>Struk</span>
-                        </a>
+                        @if(!$isCancelled)
+                            <button
+                                type="button"
+                                data-download-url="{{ route('seller.receipt', $ord->id) }}"
+                                data-order="{{ $orderPayload }}"
+                                @click="handleDownloadReceipt($el)"
+                                class="{{ $isPaid ? 'bg-[#1a4734] text-white' : 'bg-neutral-100 border border-neutral-300 text-[#171717]' }} hover:opacity-95 active:scale-[0.98] px-3.5 min-h-[42px] py-2 rounded-lg font-semibold text-[13px] inline-flex items-center gap-1.5 transition-all"
+                            >
+                                <svg class="w-4 h-4 {{ $isPaid ? 'text-[#f9dd9c]' : 'text-[#1a4734]' }} flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                </svg>
+                                <span>Download Struk</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                x-cloak
+                                x-show="printerConnected"
+                                data-download-url="{{ route('seller.receipt', $ord->id) }}"
+                                @click="handlePrintReceipt($el)"
+                                class="bg-[#f9dd9c] text-[#1a4734] hover:opacity-95 active:scale-[0.98] px-3 min-h-[42px] py-2 rounded-lg font-bold text-[13px] inline-flex items-center gap-1 transition-all"
+                                title="Cetak langsung ke Printer OS"
+                            >
+                                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.85" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                                </svg>
+                                <span>Cetak</span>
+                            </button>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -240,8 +307,12 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
                 </div>
-                <p class="font-bold text-[17px] text-[#171717]">Belum Ada Riwayat Penjualan</p>
-                <p class="text-[14px] text-neutral-500 leading-relaxed mt-1">Seluruh transaksi kasir dan pesanan pelanggan akan tercatat di sini.</p>
+                <p class="font-bold text-[17px] text-[#171717]">
+                    {{ ($statusFilter ?? null) === 'cancelled' ? 'Belum Ada Pesanan Cancelled' : 'Belum Ada Riwayat Penjualan' }}
+                </p>
+                <p class="text-[14px] text-neutral-500 leading-relaxed mt-1">
+                    {{ ($statusFilter ?? null) === 'cancelled' ? 'Pesanan yang dibatalkan oleh pembeli akan muncul di tab ini.' : 'Seluruh transaksi kasir dan pesanan pelanggan akan tercatat di sini.' }}
+                </p>
             </div>
         @endforelse
     </div>

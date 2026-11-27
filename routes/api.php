@@ -37,6 +37,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('/cart/items/{id}', [CartController::class, 'destroy']);
 
         Route::post('/orders/checkout', [OrderController::class, 'checkout']);
+        Route::post('/orders/{id}/cancel', [OrderController::class, 'cancel']);
     });
 
     // 4. Common Order Routes (User, Seller, Admin)

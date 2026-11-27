@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\FinancialLedger;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +76,64 @@ class OrderService
                     'cash_received' => $lockedOrder->cash_received !== null ? (float) $lockedOrder->cash_received : null,
                     'cash_change' => $lockedOrder->cash_change !== null ? (float) $lockedOrder->cash_change : null,
                 ]
+            );
+
+            return $lockedOrder;
+        });
+    }
+
+    /**
+     * Cancel an unpaid (pending) order by its owner and restore product stock.
+     */
+    public function cancelByUser(Order $order, User $user): Order
+    {
+        return DB::transaction(function () use ($order, $user): Order {
+            $lockedOrder = Order::with('items')
+                ->where('id', $order->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ((int) $lockedOrder->user_id !== (int) $user->id) {
+                throw new InvalidArgumentException('Anda tidak memiliki izin untuk membatalkan pesanan ini.');
+            }
+
+            if ($lockedOrder->status === 'paid') {
+                throw new InvalidArgumentException("Pesanan #{$lockedOrder->order_number} sudah berstatus Lunas dan tidak dapat dibatalkan.");
+            }
+
+            if ($lockedOrder->status === 'cancelled') {
+                throw new InvalidArgumentException("Pesanan #{$lockedOrder->order_number} sudah dibatalkan sebelumnya.");
+            }
+
+            if ($lockedOrder->status !== 'pending') {
+                throw new InvalidArgumentException("Pesanan #{$lockedOrder->order_number} tidak dapat dibatalkan.");
+            }
+
+            $oldStatus = $lockedOrder->status;
+
+            foreach ($lockedOrder->items as $item) {
+                if ($item->product_id !== null) {
+                    $product = Product::where('id', $item->product_id)->lockForUpdate()->first();
+                    if ($product) {
+                        $product->increment('stock', (int) $item->quantity);
+                    }
+                }
+            }
+
+            $lockedOrder->status = 'cancelled';
+            $lockedOrder->save();
+
+            AuditLogger::log(
+                action: 'ORDER_CANCELLED_USER',
+                model: $lockedOrder,
+                oldValues: ['status' => $oldStatus],
+                newValues: [
+                    'status' => 'cancelled',
+                    'order_number' => $lockedOrder->order_number,
+                    'user_id' => $user->id,
+                ],
+                customUserId: $user->id,
+                customRole: $user->role
             );
 
             return $lockedOrder;

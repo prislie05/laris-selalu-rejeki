@@ -178,6 +178,26 @@ class OrderController extends BaseApiController
     }
 
     /**
+     * Cancel an unpaid (pending) order owned by the authenticated user.
+     */
+    public function cancel(Request $request, int $id, OrderService $orderService): JsonResponse
+    {
+        $order = Order::where('user_id', $request->user()->id)->findOrFail($id);
+
+        try {
+            $cancelled = $orderService->cancelByUser($order, $request->user());
+        } catch (InvalidArgumentException $e) {
+            return $this->errorResponse($e->getMessage(), [], 422);
+        }
+
+        $cancelled->load(['items', 'user']);
+
+        return $this->successResponse("Pesanan #{$cancelled->order_number} berhasil dibatalkan.", [
+            'order' => new OrderResource($cancelled),
+        ]);
+    }
+
+    /**
      * List order history.
      */
     public function index(Request $request): JsonResponse
@@ -191,6 +211,10 @@ class OrderController extends BaseApiController
 
         if ($request->filled('source')) {
             $query->where('source', $request->input('source'));
+        }
+
+        if ($request->filled('status') && in_array($request->input('status'), ['pending', 'paid', 'cancelled'], true)) {
+            $query->where('status', $request->input('status'));
         }
 
         $orders = $query->paginate(20);
@@ -225,7 +249,7 @@ class OrderController extends BaseApiController
     }
 
     /**
-     * Download or stream PDF receipt.
+     * Download or stream PDF receipt, or render print view.
      */
     public function downloadReceipt(Request $request, int $id, ReceiptService $receiptService): mixed
     {
@@ -237,8 +261,7 @@ class OrderController extends BaseApiController
         }
 
         $order = $query->findOrFail($id);
-        $pdf = $receiptService->generatePdf($order);
 
-        return $pdf->download("struk-{$order->order_number}.pdf");
+        return $receiptService->buildReceiptResponse($order, $request->query('mode'));
     }
 }
