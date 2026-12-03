@@ -178,14 +178,7 @@
                     </div>
                 </div>
 
-                <div>
-                    <label class="block text-[14px] font-semibold text-[#171717] mb-1.5">Metode Pembayaran</label>
-                    <select name="payment_method" class="w-full h-11 bg-[#F7F7F5] border border-neutral-300 px-3.5 rounded-lg text-[15px] font-medium text-[#171717] focus:bg-white focus:border-[#1a4734] focus:outline-none">
-                        <option value="qris">QRIS (Konfirmasi Seller)</option>
-                        <option value="cash">Tunai (Bayar Saat Ambil di Toko)</option>
-                        <option value="transfer">Transfer Bank (Konfirmasi Seller)</option>
-                    </select>
-                </div>
+                <x-user-payment-selector />
 
                 <div>
                     <label class="block text-[14px] font-semibold text-[#171717] mb-1.5">Catatan Pesanan (Opsional)</label>

@@ -4,18 +4,11 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Requests\UserCheckoutRequest;
 use App\Http\Resources\OrderResource;
-use App\Models\Cart;
 use App\Models\Order;
-use App\Models\OrderItem;
-use App\Models\Product;
-use App\Services\AuditLogger;
 use App\Services\OrderService;
 use App\Services\ReceiptService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class OrderController extends BaseApiController
@@ -23,127 +16,15 @@ class OrderController extends BaseApiController
     /**
      * User checkout (either selected cart items or buy-now direct).
      */
-    public function checkout(UserCheckoutRequest $request): JsonResponse
+    public function checkout(UserCheckoutRequest $request, OrderService $orderService): JsonResponse
     {
-        $user = $request->user();
-        $validated = $request->validated();
-        $paymentMethod = $validated['payment_method'];
-        $notes = $validated['notes'] ?? null;
-
-        $itemsToProcess = [];
-
-        if (!empty($validated['product_id'])) {
-            // Buy now directly
-            $product = Product::findOrFail($validated['product_id']);
-            $qty = (int) ($validated['quantity'] ?? 1);
-
-            if ($product->stock < $qty || $product->stock <= 0) {
-                return $this->errorResponse('Stok barang tidak mencukupi.', [
-                    'stock' => ["Stok {$product->name} tersisa {$product->stock}."],
-                ], 422);
-            }
-
-            $itemsToProcess[] = [
-                'product' => $product,
-                'quantity' => $qty,
-                'cart_id' => null,
-            ];
-        } else {
-            // Checkout from selected cart items
-            $selectedCarts = Cart::with('product')
-                ->where('user_id', $user->id)
-                ->where('is_selected', true)
-                ->get();
-
-            if ($selectedCarts->isEmpty()) {
-                return $this->errorResponse('Tidak ada barang yang dipilih untuk dibeli.', [
-                    'cart' => ['Pilih minimal 1 barang di keranjang.'],
-                ], 422);
-            }
-
-            foreach ($selectedCarts as $cart) {
-                $product = $cart->product;
-                if (!$product || $product->stock < $cart->quantity || $product->stock <= 0) {
-                    return $this->errorResponse("Stok barang {$product?->name} tidak mencukupi atau habis.", [
-                        'stock' => ["Barang {$product?->name} stok tidak mencukupi."],
-                    ], 422);
-                }
-
-                $itemsToProcess[] = [
-                    'product' => $product,
-                    'quantity' => $cart->quantity,
-                    'cart_id' => $cart->id,
-                ];
-            }
+        try {
+            $order = $orderService->createUserOrder($request->user(), $request->validated());
+        } catch (InvalidArgumentException $e) {
+            return $this->errorResponse($e->getMessage(), [
+                'stock' => [$e->getMessage()],
+            ], 422);
         }
-
-        // DB Transaction for ACID execution
-        $order = DB::transaction(function () use ($user, $itemsToProcess, $paymentMethod, $notes) {
-            $totalAmount = 0;
-            foreach ($itemsToProcess as $item) {
-                $totalAmount += ((float) $item['product']->price * $item['quantity']);
-            }
-
-            $orderNumber = 'ORD-' . date('Ymd') . '-' . strtoupper(Str::random(6));
-
-            $order = Order::create([
-                'order_number' => $orderNumber,
-                'user_id' => $user->id,
-                'seller_id' => null,
-                'customer_name' => $user->name,
-                'source' => 'user_checkout',
-                'total_amount' => $totalAmount,
-                'payment_method' => $paymentMethod,
-                'cash_received' => null,
-                'cash_change' => null,
-                'status' => 'pending',
-                'paid_at' => null,
-                'notes' => $notes,
-            ]);
-
-            $cartIdsToDelete = [];
-
-            foreach ($itemsToProcess as $item) {
-                /** @var Product $product */
-                $product = $item['product'];
-                $qty = $item['quantity'];
-                $subtotal = (float) $product->price * $qty;
-
-                OrderItem::create([
-                    'order_id' => $order->id,
-                    'product_id' => $product->id,
-                    'product_name' => $product->name,
-                    'unit_price' => $product->price,
-                    'quantity' => $qty,
-                    'subtotal' => $subtotal,
-                ]);
-
-                // Reduce stock with lock check
-                $product->decrement('stock', $qty);
-
-                if ($item['cart_id']) {
-                    $cartIdsToDelete[] = $item['cart_id'];
-                }
-            }
-
-            // Remove processed items from cart
-            if (!empty($cartIdsToDelete)) {
-                Cart::whereIn('id', $cartIdsToDelete)->delete();
-            }
-
-            AuditLogger::log(
-                action: 'CHECKOUT_USER',
-                model: $order,
-                newValues: [
-                    'order_number' => $order->order_number,
-                    'total_amount' => $totalAmount,
-                    'payment_method' => $paymentMethod,
-                    'status' => 'pending',
-                ]
-            );
-
-            return $order;
-        });
 
         $order->load(['items', 'user']);
 

@@ -382,6 +382,63 @@
                     </div>
                 </div>
             </div>
+
+            <!-- QRIS Zoom Preview Modal -->
+            <div
+                x-data="{ open: false }"
+                x-cloak
+                x-show="open"
+                @open-qris-zoom.window="open = true"
+                @keydown.escape.window="open = false"
+                class="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 px-4 py-6"
+                @click.self="open = false"
+            >
+                <div class="bg-white border border-neutral-200 w-full max-w-[420px] rounded-xl overflow-hidden text-[#171717] max-h-[92dvh] flex flex-col">
+                    <div class="bg-[#1a4734] text-white px-4 py-3 flex items-center justify-between flex-shrink-0">
+                        <div>
+                            <h3 class="font-bold text-[16px] tracking-tight">QRIS Laris Selalu Rejeki</h3>
+                            <p class="text-[11px] text-[#f9dd9c] font-semibold tabular-nums">NMID: ID2984848200192838</p>
+                        </div>
+                        <button
+                            type="button"
+                            @click="open = false"
+                            class="w-9 h-9 rounded-lg text-white/80 hover:text-white hover:bg-white/10 flex items-center justify-center"
+                            aria-label="Tutup QRIS"
+                        >
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="p-4 overflow-y-auto bg-[#F7F7F5] flex flex-col items-center gap-3">
+                        <img
+                            src="{{ asset('images/qris-lsr.jpg') }}"
+                            alt="QRIS Laris Selalu Rejeki - NMID ID2984848200192838"
+                            class="w-full max-h-[68dvh] h-auto rounded-xl border border-neutral-200 bg-white object-contain"
+                        >
+                        <div class="w-full grid grid-cols-2 gap-2.5">
+                            <a
+                                href="{{ asset('images/qris-lsr.jpg') }}"
+                                download="QRIS-Laris-Selalu-Rejeki.jpg"
+                                class="bg-[#418b24] text-white min-h-[44px] px-4 rounded-lg font-bold text-[14px] inline-flex items-center justify-center gap-1.5 hover:opacity-95"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                </svg>
+                                <span>Simpan QRIS</span>
+                            </a>
+                            <button
+                                type="button"
+                                @click="open = false"
+                                class="bg-white border border-neutral-300 text-[#171717] min-h-[44px] px-4 rounded-lg font-semibold text-[14px] hover:bg-neutral-100"
+                            >
+                                Tutup
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
         @endif
 
     </div>

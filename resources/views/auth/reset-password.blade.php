@@ -40,7 +40,22 @@
                 >
             </div>
 
-            <input type="hidden" name="token" value="{{ $token }}">
+            @if(!empty(old('token', $token)))
+                <input type="hidden" name="token" value="{{ old('token', $token) }}">
+            @else
+                <div class="mb-5">
+                    <label class="block text-base font-bold text-[#1a4734] mb-2">Token Reset Password</label>
+                    <input 
+                        type="text" 
+                        name="token" 
+                        value="{{ old('token', $token) }}" 
+                        required 
+                        placeholder="Tempel token reset password" 
+                        style="min-height: 54px; border-radius: 8px;"
+                        class="w-full min-h-[54px] bg-white border-2 border-[#1a4734] px-4 py-3.5 rounded-[8px] text-lg font-semibold text-[#1a4734] focus:outline-none focus:border-[#418b24]"
+                    >
+                </div>
+            @endif
 
             <!-- 2. Kata Sandi Baru -->
             <div class="mb-5">

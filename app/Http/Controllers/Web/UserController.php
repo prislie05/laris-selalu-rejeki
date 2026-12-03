@@ -6,16 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UserCheckoutRequest;
 use App\Models\Cart;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\Product;
-use App\Services\AuditLogger;
 use App\Services\OrderService;
 use App\Services\ReceiptService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 use InvalidArgumentException;
 
@@ -160,116 +156,13 @@ class UserController extends Controller
     /**
      * Process checkout for selected cart items or buy-now direct item.
      */
-    public function checkout(UserCheckoutRequest $request): RedirectResponse
+    public function checkout(UserCheckoutRequest $request, OrderService $orderService): RedirectResponse
     {
-        $user = Auth::user();
-        $validated = $request->validated();
-        $paymentMethod = $validated['payment_method'];
-        $notes = $validated['notes'] ?? null;
-
-        $itemsToProcess = [];
-
-        if (!empty($validated['product_id'])) {
-            $product = Product::findOrFail($validated['product_id']);
-            $qty = (int) ($validated['quantity'] ?? 1);
-
-            if ($product->stock < $qty || $product->stock <= 0) {
-                return back()->with('error', "Stok {$product->name} tidak mencukupi atau habis.");
-            }
-
-            $itemsToProcess[] = [
-                'product' => $product,
-                'quantity' => $qty,
-                'cart_id' => null,
-            ];
-        } else {
-            $selectedCarts = Cart::with('product')
-                ->where('user_id', $user->id)
-                ->where('is_selected', true)
-                ->get();
-
-            if ($selectedCarts->isEmpty()) {
-                return back()->with('error', 'Silakan centang minimal 1 barang di keranjang sebelum checkout.');
-            }
-
-            foreach ($selectedCarts as $cart) {
-                $product = $cart->product;
-                if (!$product || $product->stock < $cart->quantity || $product->stock <= 0) {
-                    return back()->with('error', "Stok barang {$product?->name} tidak mencukupi atau telah habis.");
-                }
-
-                $itemsToProcess[] = [
-                    'product' => $product,
-                    'quantity' => $cart->quantity,
-                    'cart_id' => $cart->id,
-                ];
-            }
+        try {
+            $order = $orderService->createUserOrder(Auth::user(), $request->validated());
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
         }
-
-        $order = DB::transaction(function () use ($user, $itemsToProcess, $paymentMethod, $notes) {
-            $totalAmount = 0;
-            foreach ($itemsToProcess as $item) {
-                $totalAmount += ((float) $item['product']->price * $item['quantity']);
-            }
-
-            $orderNumber = 'ORD-' . date('Ymd') . '-' . strtoupper(Str::random(6));
-
-            $order = Order::create([
-                'order_number' => $orderNumber,
-                'user_id' => $user->id,
-                'seller_id' => null,
-                'customer_name' => $user->name,
-                'source' => 'user_checkout',
-                'total_amount' => $totalAmount,
-                'payment_method' => $paymentMethod,
-                'cash_received' => null,
-                'cash_change' => null,
-                'status' => 'pending',
-                'paid_at' => null,
-                'notes' => $notes,
-            ]);
-
-            $cartIdsToDelete = [];
-
-            foreach ($itemsToProcess as $item) {
-                /** @var Product $product */
-                $product = $item['product'];
-                $qty = $item['quantity'];
-                $subtotal = (float) $product->price * $qty;
-
-                OrderItem::create([
-                    'order_id' => $order->id,
-                    'product_id' => $product->id,
-                    'product_name' => $product->name,
-                    'unit_price' => $product->price,
-                    'quantity' => $qty,
-                    'subtotal' => $subtotal,
-                ]);
-
-                $product->decrement('stock', $qty);
-
-                if ($item['cart_id']) {
-                    $cartIdsToDelete[] = $item['cart_id'];
-                }
-            }
-
-            if (!empty($cartIdsToDelete)) {
-                Cart::whereIn('id', $cartIdsToDelete)->delete();
-            }
-
-            AuditLogger::log(
-                action: 'CHECKOUT_USER',
-                model: $order,
-                newValues: [
-                    'order_number' => $order->order_number,
-                    'total_amount' => $totalAmount,
-                    'payment_method' => $paymentMethod,
-                    'status' => 'pending',
-                ]
-            );
-
-            return $order;
-        });
 
         return redirect()->route('user.history')->with('success', "Pesanan #{$order->order_number} berhasil dibuat dengan status Belum Lunas. Menunggu konfirmasi pelunasan dari Seller.");
     }

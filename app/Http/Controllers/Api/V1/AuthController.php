@@ -10,11 +10,11 @@ use App\Http\Requests\UpdateProfileRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\PasswordResetService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 class AuthController extends BaseApiController
 {
@@ -140,12 +140,17 @@ class AuthController extends BaseApiController
     /**
      * Request forgot password token.
      */
-    public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
+    public function forgotPassword(ForgotPasswordRequest $request, PasswordResetService $passwordResetService): JsonResponse
     {
         $user = User::where('email', $request->email)->firstOrFail();
-        $resetToken = strtoupper(Str::random(6)); // 6-char verification code
+        $resetToken = $passwordResetService->issueToken($user);
 
-        // In production this sends an email, here we provide reset token for seamless flow
+        if (app()->environment('production')) {
+            return $this->successResponse('Permintaan reset password berhasil diproses.', [
+                'email' => $user->email,
+            ]);
+        }
+
         return $this->successResponse('Kode verifikasi reset password telah dikirim ke email.', [
             'reset_token' => $resetToken,
             'email' => $user->email,
@@ -155,17 +160,14 @@ class AuthController extends BaseApiController
     /**
      * Reset password using token.
      */
-    public function resetPassword(ResetPasswordRequest $request): JsonResponse
+    public function resetPassword(ResetPasswordRequest $request, PasswordResetService $passwordResetService): JsonResponse
     {
-        $user = User::where('email', $request->email)->firstOrFail();
+        $validated = $request->validated();
 
-        $user->password = Hash::make($request->password);
-        $user->save();
-
-        AuditLogger::log(
-            action: 'RESET_PASSWORD',
-            model: $user,
-            newValues: ['email' => $user->email]
+        $passwordResetService->consumeAndResetPassword(
+            email: $validated['email'],
+            plainToken: $validated['token'],
+            newPassword: $validated['password']
         );
 
         return $this->successResponse('Password berhasil diubah. Silakan login kembali.');

@@ -7,7 +7,10 @@ use App\Models\FinancialLedger;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\PasswordResetService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -89,12 +92,103 @@ class TokoLilyFullWorkflowTest extends TestCase
                 ],
             ]);
 
-        // Thinnest stock endpoint
-        $thinResponse = $this->getJson('/api/v1/products/thinnest-stock');
-        $thinResponse->assertStatus(200)
-            ->assertJsonStructure([
-                'data' => ['products'],
+        $product = Product::where('is_active', true)->first();
+        $this->getJson("/api/v1/products/{$product->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.product.id', $product->id);
+
+        // Thinnest stock endpoint requires Seller or Admin auth
+        $this->getJson('/api/v1/products/thinnest-stock')->assertStatus(401);
+    }
+
+    /**
+     * Test thinnest-stock endpoint role restriction, stock filter, sorting, and limit validation.
+     */
+    public function test_thinnest_stock_requires_seller_or_admin_and_filters_low_stock(): void
+    {
+        $user = User::where('role', 'user')->first();
+        $seller = User::where('role', 'seller')->first();
+        $admin = User::where('role', 'admin')->first();
+
+        $userToken = $user->createToken('user-thin-test')->plainTextToken;
+        $sellerToken = $seller->createToken('seller-thin-test')->plainTextToken;
+        $adminToken = $admin->createToken('admin-thin-test')->plainTextToken;
+
+        // 1. User role is forbidden
+        $this->withHeader('Authorization', "Bearer {$userToken}")
+            ->getJson('/api/v1/products/thinnest-stock')
+            ->assertStatus(403);
+
+        // 2. Inactive low-stock product must be excluded
+        Product::create([
+            'name' => 'Produk Nonaktif Kritis',
+            'category' => 'Sembako',
+            'description' => 'Produk nonaktif.',
+            'price' => 5000,
+            'stock' => 1,
+            'is_active' => false,
+        ]);
+
+        // 3. Seller & Admin only receive active products with stock <= threshold, sorted ascending
+        foreach ([$sellerToken, $adminToken] as $token) {
+            $this->app['auth']->forgetGuards();
+
+            $resp = $this->withHeader('Authorization', "Bearer {$token}")
+                ->getJson('/api/v1/products/thinnest-stock')
+                ->assertStatus(200)
+                ->assertJsonStructure(['data' => ['products']]);
+
+            $items = $resp->json('data.products');
+            $this->assertNotEmpty($items);
+            $stocks = array_column($items, 'stock');
+            $sortedStocks = $stocks;
+            sort($sortedStocks);
+            $this->assertSame($sortedStocks, $stocks);
+
+            foreach ($items as $item) {
+                $this->assertLessThanOrEqual(Product::LOW_STOCK_THRESHOLD, $item['stock']);
+                $this->assertTrue($item['is_out_of_stock'] || $item['is_low_stock']);
+                $this->assertNotEquals('Indomie Goreng Spesial', $item['name']);
+                $this->assertNotEquals('Produk Nonaktif Kritis', $item['name']);
+            }
+        }
+
+        // 4. Create 10 more critical-stock products to verify default limit(10) and ?limit= validation (max 50)
+        for ($i = 1; $i <= 10; $i++) {
+            Product::create([
+                'name' => "Barang Kritis {$i}",
+                'category' => 'Sembako',
+                'description' => 'Stok menipis untuk pengujian limit.',
+                'price' => 10000,
+                'stock' => 3,
+                'is_active' => true,
             ]);
+        }
+
+        $this->app['auth']->forgetGuards();
+        $defaultResp = $this->withHeader('Authorization', "Bearer {$sellerToken}")
+            ->getJson('/api/v1/products/thinnest-stock')
+            ->assertStatus(200);
+        $this->assertCount(10, $defaultResp->json('data.products'));
+
+        $this->app['auth']->forgetGuards();
+        $limitTwoResp = $this->withHeader('Authorization', "Bearer {$adminToken}")
+            ->getJson('/api/v1/products/thinnest-stock?limit=2')
+            ->assertStatus(200);
+        $this->assertSame([0, 2], array_column($limitTwoResp->json('data.products'), 'stock'));
+
+        $this->app['auth']->forgetGuards();
+        $limitFifteenResp = $this->withHeader('Authorization', "Bearer {$adminToken}")
+            ->getJson('/api/v1/products/thinnest-stock?limit=15')
+            ->assertStatus(200);
+        $this->assertCount(13, $limitFifteenResp->json('data.products'));
+
+        $this->app['auth']->forgetGuards();
+        foreach (['0', '-1', '51', 'abc'] as $invalidLimit) {
+            $this->withHeader('Authorization', "Bearer {$sellerToken}")
+                ->getJson("/api/v1/products/thinnest-stock?limit={$invalidLimit}")
+                ->assertStatus(422);
+        }
     }
 
     /**
@@ -351,15 +445,33 @@ class TokoLilyFullWorkflowTest extends TestCase
             ->assertSee('Masuk / Daftar dengan Google')
             ->assertSee('intent=register');
 
-        // 3. User Shop (as user)
+        // 3. User Shop, Cart, and History (as user) including QRIS payment image
         $user = User::where('role', 'user')->first();
-        $this->actingAs($user)->get('/user/shop')->assertStatus(200);
-        $this->actingAs($user)->get('/user/cart')->assertStatus(200);
+        $this->assertFileExists(public_path('images/qris-lsr.jpg'));
+
+        $this->actingAs($user)->get('/user/shop')
+            ->assertStatus(200)
+            ->assertSee('images/qris-lsr.jpg')
+            ->assertSee('NMID: ID2984848200192838');
+
+        $activeProduct = Product::where('stock', '>', 0)->first();
+        $this->actingAs($user)->post('/user/cart/add', [
+            'product_id' => $activeProduct->id,
+            'quantity' => 1,
+        ]);
+        $this->actingAs($user)->get('/user/cart')
+            ->assertStatus(200)
+            ->assertSee('images/qris-lsr.jpg')
+            ->assertSee('QRIS Laris Selalu Rejeki');
+
         $this->actingAs($user)->get('/user/history')->assertStatus(200);
 
-        // 4. Seller Shop (as seller)
+        // 4. Seller Shop, Products, and History (as seller) including QRIS payment image on POS
         $seller = User::where('role', 'seller')->first();
-        $this->actingAs($seller)->get('/seller/shop')->assertStatus(200);
+        $this->actingAs($seller)->get('/seller/shop')
+            ->assertStatus(200)
+            ->assertSee('images/qris-lsr.jpg')
+            ->assertSee('NMID: ID2984848200192838');
         $this->actingAs($seller)->get('/seller/products')->assertStatus(200);
         $this->actingAs($seller)->get('/seller/history')->assertStatus(200);
 
@@ -532,10 +644,12 @@ class TokoLilyFullWorkflowTest extends TestCase
         $this->assertNotNull($order);
         $this->assertEquals('pending', $order->status);
 
-        // User history displays cancel button and printer controls
+        // User history displays cancel button, QRIS preview button, and printer controls
         $this->actingAs($user)->get('/user/history')
             ->assertStatus(200)
             ->assertSee('Batalkan')
+            ->assertSee('Lihat QRIS')
+            ->assertSee('images/qris-lsr.jpg')
             ->assertSee('Bluetooth Print')
             ->assertSee('Kabel Print')
             ->assertSee('Download Struk');
@@ -648,5 +762,202 @@ class TokoLilyFullWorkflowTest extends TestCase
             ->assertStatus(200)
             ->assertSee('Mode Cetak Thermal')
             ->assertSee('LUNAS');
+    }
+
+    /**
+     * Test password reset enforces hashed, expiring, single-use tokens and never leaks tokens in production.
+     */
+    public function test_password_reset_requires_valid_single_use_token_and_hides_token_in_production(): void
+    {
+        $target = User::where('email', 'user@tokolily.com')->first();
+        $oldHash = $target->password;
+        $target->createToken('existing-device')->plainTextToken;
+
+        // 1. Missing or invalid token is rejected on both API and Web
+        $this->postJson('/api/v1/auth/reset-password', [
+            'email' => $target->email,
+            'password' => 'newpass123',
+            'password_confirmation' => 'newpass123',
+        ])->assertStatus(422);
+
+        $this->postJson('/api/v1/auth/reset-password', [
+            'email' => $target->email,
+            'token' => 'invalid-token',
+            'password' => 'newpass123',
+            'password_confirmation' => 'newpass123',
+        ])->assertStatus(422);
+
+        $this->post('/reset-password', [
+            'email' => $target->email,
+            'token' => 'invalid-token',
+            'password' => 'newpass123',
+            'password_confirmation' => 'newpass123',
+        ])->assertSessionHasErrors('token');
+
+        $this->assertEquals($oldHash, $target->fresh()->password);
+
+        // 2. Production mode never returns reset_token in JSON or redirect URL
+        $prevEnv = $this->app['env'];
+        $this->app['env'] = 'production';
+        try {
+            $prodApiResp = $this->postJson('/api/v1/auth/forgot-password', [
+                'email' => $target->email,
+            ]);
+            $prodApiResp->assertStatus(200)
+                ->assertJsonMissingPath('data.reset_token');
+
+            $prodWebResp = $this->withSession(['_token' => 'prod-csrf'])
+                ->post('/forgot-password', [
+                    '_token' => 'prod-csrf',
+                    'email' => $target->email,
+                ]);
+            $prodWebResp->assertRedirect();
+            $redirectUrl = (string) $prodWebResp->headers->get('Location');
+            $this->assertStringNotContainsString('token=', $redirectUrl);
+
+            $this->get($redirectUrl)
+                ->assertStatus(200)
+                ->assertSee('Token Reset Password');
+        } finally {
+            $this->app['env'] = $prevEnv;
+        }
+
+        // 3. Valid token issued in local/testing resets password once and revokes prior tokens
+        $forgotResp = $this->postJson('/api/v1/auth/forgot-password', [
+            'email' => $target->email,
+        ])->assertStatus(200);
+
+        $plainToken = (string) $forgotResp->json('data.reset_token');
+        $this->assertGreaterThanOrEqual(32, strlen($plainToken));
+
+        $row = DB::table('password_reset_tokens')->where('email', $target->email)->first();
+        $this->assertNotNull($row);
+        $this->assertNotEquals($plainToken, $row->token);
+        $this->assertTrue(Hash::check($plainToken, $row->token));
+
+        $this->postJson('/api/v1/auth/reset-password', [
+            'email' => $target->email,
+            'token' => $plainToken,
+            'password' => 'newsecure123',
+            'password_confirmation' => 'newsecure123',
+        ])->assertStatus(200);
+
+        $target->refresh();
+        $this->assertTrue(Hash::check('newsecure123', $target->password));
+        $this->assertSame(0, $target->tokens()->count());
+
+        // 4. Reusing the consumed token fails
+        $this->postJson('/api/v1/auth/reset-password', [
+            'email' => $target->email,
+            'token' => $plainToken,
+            'password' => 'anotherpass123',
+            'password_confirmation' => 'anotherpass123',
+        ])->assertStatus(422);
+
+        // 5. Expired token fails and is removed
+        $expiredToken = app(PasswordResetService::class)->issueToken($target);
+        DB::table('password_reset_tokens')
+            ->where('email', $target->email)
+            ->update(['created_at' => now()->subMinutes(65)]);
+
+        $this->postJson('/api/v1/auth/reset-password', [
+            'email' => $target->email,
+            'token' => $expiredToken,
+            'password' => 'expiredpass123',
+            'password_confirmation' => 'expiredpass123',
+        ])->assertStatus(422);
+
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $target->email]);
+    }
+
+    /**
+     * Test checkout and POS enforce atomic stock bounds (no negative stock / duplicate item bypass).
+     */
+    public function test_checkout_and_pos_prevent_overselling_and_duplicate_product_bypass(): void
+    {
+        $user = User::where('role', 'user')->first();
+        $seller = User::where('role', 'seller')->first();
+
+        $limited = Product::create([
+            'name' => 'Barang Stok Terbatas Atomic',
+            'category' => 'Sembako',
+            'description' => 'Produk uji konkurensi stok.',
+            'price' => 10000,
+            'stock' => 3,
+            'is_active' => true,
+        ]);
+
+        $inactive = Product::create([
+            'name' => 'Barang Nonaktif',
+            'category' => 'Sembako',
+            'description' => 'Produk nonaktif.',
+            'price' => 10000,
+            'stock' => 10,
+            'is_active' => false,
+        ]);
+
+        // 1. POS with duplicate lines whose combined quantity exceeds stock (2 + 2 > 3) must fail
+        $sellerToken = $seller->createToken('pos-atomic')->plainTextToken;
+        $this->withHeader('Authorization', "Bearer {$sellerToken}")
+            ->postJson('/api/v1/pos/checkout', [
+                'items' => [
+                    ['product_id' => $limited->id, 'quantity' => 2],
+                    ['product_id' => $limited->id, 'quantity' => 2],
+                ],
+                'payment_method' => 'cash',
+                'cash_received' => 50000,
+            ])
+            ->assertStatus(422);
+
+        $this->assertSame(3, $limited->fresh()->stock);
+
+        // Negative cash_received rejected at validation level
+        $this->withHeader('Authorization', "Bearer {$sellerToken}")
+            ->postJson('/api/v1/pos/checkout', [
+                'items' => [['product_id' => $limited->id, 'quantity' => 1]],
+                'payment_method' => 'cash',
+                'cash_received' => -5000,
+            ])
+            ->assertStatus(422);
+
+        // Inactive product cannot be sold on POS or user checkout
+        $this->withHeader('Authorization', "Bearer {$sellerToken}")
+            ->postJson('/api/v1/pos/checkout', [
+                'items' => [['product_id' => $inactive->id, 'quantity' => 1]],
+                'payment_method' => 'qris',
+            ])
+            ->assertStatus(422);
+
+        // 2. User checkout decrements cleanly and rejects subsequent oversell
+        $this->app['auth']->forgetGuards();
+        $userToken = $user->createToken('user-atomic')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$userToken}")
+            ->postJson('/api/v1/orders/checkout', [
+                'product_id' => $inactive->id,
+                'quantity' => 1,
+                'payment_method' => 'qris',
+            ])
+            ->assertStatus(422);
+
+        $this->withHeader('Authorization', "Bearer {$userToken}")
+            ->postJson('/api/v1/orders/checkout', [
+                'product_id' => $limited->id,
+                'quantity' => 2,
+                'payment_method' => 'qris',
+            ])
+            ->assertStatus(201);
+
+        $this->assertSame(1, $limited->fresh()->stock);
+
+        $this->withHeader('Authorization', "Bearer {$userToken}")
+            ->postJson('/api/v1/orders/checkout', [
+                'product_id' => $limited->id,
+                'quantity' => 2,
+                'payment_method' => 'qris',
+            ])
+            ->assertStatus(422);
+
+        $this->assertSame(1, $limited->fresh()->stock);
     }
 }

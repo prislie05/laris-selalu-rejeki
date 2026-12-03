@@ -146,9 +146,9 @@ class AdminController extends Controller
             ->limit(15)
             ->get();
 
-        // Peringatan stok menipis (<= 5)
+        // Peringatan stok menipis (<= threshold)
         $lowStockProducts = Product::where('is_active', true)
-            ->where('stock', '<=', 5)
+            ->where('stock', '<=', Product::LOW_STOCK_THRESHOLD)
             ->orderBy('stock', 'asc')
             ->get();
 

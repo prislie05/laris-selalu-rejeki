@@ -45,3 +45,5 @@ Thumbs.db
 *.sql
 *.sqlite
 *.db
+.vercel
+.env*

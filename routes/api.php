@@ -24,10 +24,12 @@ Route::prefix('v1')->group(function () {
         });
     });
 
-    // 2. Products Catalog (Public read)
+    // 2. Products Catalog (Public read) & Seller/Admin Low-Stock Monitor
     Route::get('/products', [ProductController::class, 'index']);
-    Route::get('/products/thinnest-stock', [ProductController::class, 'thinnestStock']);
-    Route::get('/products/{id}', [ProductController::class, 'show']);
+    Route::middleware(['auth:sanctum', 'role:seller,admin'])->group(function () {
+        Route::get('/products/thinnest-stock', [ProductController::class, 'thinnestStock']);
+    });
+    Route::get('/products/{id}', [ProductController::class, 'show'])->whereNumber('id');
 
     // 3. User Protected Routes
     Route::middleware(['auth:sanctum', 'role:user'])->group(function () {

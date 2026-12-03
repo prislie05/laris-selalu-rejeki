@@ -10,6 +10,7 @@ use App\Http\Requests\ResetPasswordRequest;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\PasswordResetService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -116,16 +117,21 @@ class AuthController extends Controller
     /**
      * Handle forgot password submission.
      */
-    public function forgotPassword(ForgotPasswordRequest $request): RedirectResponse
+    public function forgotPassword(ForgotPasswordRequest $request, PasswordResetService $passwordResetService): RedirectResponse
     {
         $user = User::where('email', $request->email)->firstOrFail();
-        $dummyToken = strtoupper(Str::random(6));
+        $token = $passwordResetService->issueToken($user);
 
-        // For convenience in dev/preview, pass the token directly to the reset view
+        if (app()->environment('production')) {
+            return redirect()->route('password.reset.form', [
+                'email' => $user->email,
+            ])->with('success', 'Permintaan reset password berhasil dicatat. Masukkan token reset yang telah diterbitkan untuk membuat password baru.');
+        }
+
         return redirect()->route('password.reset.form', [
             'email' => $user->email,
-            'token' => $dummyToken,
-        ])->with('success', "Token reset password berhasil dibuat: {$dummyToken}. Silakan buat password baru.");
+            'token' => $token,
+        ])->with('success', "Token reset password berhasil dibuat: {$token}. Silakan buat password baru.");
     }
 
     /**
@@ -142,17 +148,14 @@ class AuthController extends Controller
     /**
      * Handle password reset.
      */
-    public function resetPassword(ResetPasswordRequest $request): RedirectResponse
+    public function resetPassword(ResetPasswordRequest $request, PasswordResetService $passwordResetService): RedirectResponse
     {
-        $user = User::where('email', $request->email)->firstOrFail();
+        $validated = $request->validated();
 
-        $user->password = Hash::make($request->password);
-        $user->save();
-
-        AuditLogger::log(
-            action: 'RESET_PASSWORD',
-            model: $user,
-            newValues: ['email' => $user->email]
+        $passwordResetService->consumeAndResetPassword(
+            email: $validated['email'],
+            plainToken: $validated['token'],
+            newPassword: $validated['password']
         );
 
         return redirect()->route('login')->with('success', 'Password berhasil diubah. Silakan login.');

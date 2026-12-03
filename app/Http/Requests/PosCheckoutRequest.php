@@ -26,7 +26,7 @@ class PosCheckoutRequest extends FormRequest
             'items.*.product_id' => ['required', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'payment_method' => ['required', 'string', 'in:cash,qris'],
-            'cash_received' => ['nullable', 'numeric'],
+            'cash_received' => ['nullable', 'numeric', 'min:0'],
             'customer_name' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:500'],
         ];

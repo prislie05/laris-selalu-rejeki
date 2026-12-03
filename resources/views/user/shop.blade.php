@@ -1,7 +1,7 @@
 @extends('layouts.mobile', ['title' => 'Belanja - Laris Selalu Rejeki', 'pageBg' => '#F7F7F5'])
 
 @section('content')
-<div class="pb-2 space-y-4" x-data="{ buyNowModal: false, buyProduct: null, buyQty: 1 }">
+<div class="pb-2 space-y-4" x-data="{ buyNowModal: false, buyProduct: null, buyQty: 1, paymentMethod: 'qris' }">
 
     <!-- Search Bar -->
     <form action="{{ route('user.shop') }}" method="GET" class="flex items-center gap-2">
@@ -122,7 +122,7 @@
                     <button
                         type="button"
                         {{ $prod->stock <= 0 ? 'disabled' : '' }}
-                        @click="buyProduct = {{ json_encode($prod) }}; buyQty = 1; buyNowModal = true"
+                        @click="buyProduct = {{ json_encode($prod) }}; buyQty = 1; paymentMethod = 'qris'; buyNowModal = true"
                         class="w-full bg-[#418b24] hover:opacity-95 text-white min-h-[44px] px-3 rounded-lg font-semibold text-[14px] flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                         <span>Beli Sekarang</span>
@@ -152,8 +152,8 @@
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4 py-6"
         @click.self="buyNowModal = false"
     >
-        <div class="bg-white border border-neutral-200 w-full max-w-[420px] rounded-xl overflow-hidden text-[#171717]">
-            <div class="bg-[#1a4734] text-white px-5 py-4 flex items-center justify-between">
+        <div class="bg-white border border-neutral-200 w-full max-w-[420px] max-h-[90dvh] rounded-xl overflow-hidden text-[#171717] flex flex-col">
+            <div class="bg-[#1a4734] text-white px-5 py-4 flex items-center justify-between flex-shrink-0">
                 <h3 class="font-bold text-[17px] tracking-tight">Beli Langsung</h3>
                 <button type="button" @click="buyNowModal = false" class="w-9 h-9 rounded-lg text-white/80 hover:text-white hover:bg-white/10 flex items-center justify-center" aria-label="Tutup">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
@@ -163,7 +163,7 @@
             </div>
 
             <template x-if="buyProduct">
-                <form action="{{ route('user.checkout') }}" method="POST" class="p-5 space-y-4">
+                <form action="{{ route('user.checkout') }}" method="POST" class="p-5 space-y-4 overflow-y-auto">
                     @csrf
                     <input type="hidden" name="product_id" :value="buyProduct.id">
 
@@ -213,14 +213,7 @@
                         </div>
                     </div>
 
-                    <div>
-                        <label class="block text-[14px] font-semibold text-[#171717] mb-1.5">Metode Pembayaran</label>
-                        <select name="payment_method" class="w-full h-11 bg-[#F7F7F5] border border-neutral-300 px-3.5 rounded-lg text-[15px] font-medium text-[#171717] focus:bg-white focus:border-[#1a4734] focus:outline-none">
-                            <option value="qris">QRIS (Konfirmasi Seller)</option>
-                            <option value="cash">Tunai (Bayar di Tempat / Kasir)</option>
-                            <option value="transfer">Transfer Bank (Konfirmasi Seller)</option>
-                        </select>
-                    </div>
+                    <x-user-payment-selector :compact="true" />
 
                     <div class="bg-[#f9dd9c]/40 border border-[#1a4734]/15 p-3.5 rounded-xl space-y-1.5">
                         <div class="flex flex-wrap justify-between items-center gap-2">

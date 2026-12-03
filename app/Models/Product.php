@@ -11,6 +11,8 @@ class Product extends Model
 {
     use HasFactory;
 
+    public const int LOW_STOCK_THRESHOLD = 5;
+
     /**
      * The attributes that are mass assignable.
      *

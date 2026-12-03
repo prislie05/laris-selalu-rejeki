@@ -138,7 +138,7 @@ class AdminManagementController extends BaseApiController
             ->paginate(25);
 
         $lowStockProducts = Product::where('is_active', true)
-            ->where('stock', '<=', 5)
+            ->where('stock', '<=', Product::LOW_STOCK_THRESHOLD)
             ->orderBy('stock', 'asc')
             ->get();
 

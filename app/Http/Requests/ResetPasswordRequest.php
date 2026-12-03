@@ -23,7 +23,7 @@ class ResetPasswordRequest extends FormRequest
     {
         return [
             'email' => ['required', 'string', 'email', 'exists:users,email'],
-            'token' => ['nullable', 'string'],
+            'token' => ['required', 'string'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ];
     }
@@ -36,6 +36,7 @@ class ResetPasswordRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'token.required' => 'Token reset password wajib diisi.',
             'password.required' => 'Password baru wajib diisi.',
             'password.min' => 'Password baru minimal 6 karakter.',
             'password.confirmed' => 'Konfirmasi password baru tidak sesuai.',

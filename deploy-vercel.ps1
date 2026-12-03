@@ -48,6 +48,16 @@ function Invoke-VercelCmd {
     return $LASTEXITCODE
 }
 
+function Remove-VercelOidcEnvLocal {
+    $envLocalPath = Join-Path $PSScriptRoot '.env.local'
+    if (Test-Path $envLocalPath) {
+        $content = Get-Content $envLocalPath -Raw -ErrorAction SilentlyContinue
+        if ($content -and $content.Contains('VERCEL_OIDC_TOKEN') -and (-not $content.Contains('APP_KEY='))) {
+            Remove-Item $envLocalPath -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 function Set-VercelEnvValue {
     param(
         [string]$Key,
@@ -137,6 +147,7 @@ Write-Host '[3/5] Memeriksa tautan proyek Vercel (.vercel/project.json)...' -For
 if (-not (Test-Path (Join-Path $PSScriptRoot '.vercel\project.json'))) {
     Write-Host 'Menautkan folder ini ke proyek Vercel Anda...' -ForegroundColor Yellow
     $linkCode = Invoke-VercelCmd @('link')
+    Remove-VercelOidcEnvLocal
     if ($linkCode -ne 0) {
         Write-Host '[ERROR] Gagal menautkan proyek Vercel.' -ForegroundColor Red
         exit 1
@@ -256,6 +267,7 @@ if ($enteredDbUrl -and (Test-CommandExists 'php')) {
 Write-Host ''
 Write-Host '[5/5] Mengupload dan deploy aplikasi ke Vercel Production...' -ForegroundColor Cyan
 $deployCode = Invoke-VercelCmd @('--prod')
+Remove-VercelOidcEnvLocal
 if ($deployCode -ne 0) {
     Write-Host '[ERROR] Upload ke Vercel gagal. Periksa log error di atas.' -ForegroundColor Red
     exit 1

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -26,7 +27,7 @@ class ProductResource extends JsonResource
             'image_url' => $this->image_url,
             'is_active' => (bool) $this->is_active,
             'is_out_of_stock' => (int) $this->stock <= 0,
-            'is_low_stock' => (int) $this->stock > 0 && (int) $this->stock <= 5,
+            'is_low_stock' => (int) $this->stock > 0 && (int) $this->stock <= Product::LOW_STOCK_THRESHOLD,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

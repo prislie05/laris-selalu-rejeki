@@ -10,6 +10,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 
+$vercelEnvLocal = __DIR__.'/../.env.local';
+if (is_file($vercelEnvLocal)) {
+    $envLocalContent = (string) @file_get_contents($vercelEnvLocal);
+    if (str_contains($envLocalContent, 'VERCEL_OIDC_TOKEN') && ! str_contains($envLocalContent, 'APP_KEY=')) {
+        @rename($vercelEnvLocal, __DIR__.'/../.env.vercel-oidc.local');
+    }
+}
+
 $app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',

@@ -56,13 +56,21 @@ class ProductController extends BaseApiController
     }
 
     /**
-     * Display products with lowest / critical stock.
+     * Display active products with lowest / critical stock.
      */
-    public function thinnestStock(): JsonResponse
+    public function thinnestStock(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'limit' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        $limit = (int) ($validated['limit'] ?? 10);
+
         $products = Product::where('is_active', true)
+            ->where('stock', '<=', Product::LOW_STOCK_THRESHOLD)
             ->orderBy('stock', 'asc')
-            ->limit(10)
+            ->orderBy('id', 'asc')
+            ->limit($limit)
             ->get();
 
         return $this->successResponse('Daftar stok tertipis.', [

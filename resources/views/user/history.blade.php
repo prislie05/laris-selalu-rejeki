@@ -76,11 +76,33 @@
             </div>
 
             @if($isPending)
-                <div class="bg-[#f9dd9c]/35 border border-[#870903]/20 rounded-lg px-3 py-2 text-[13px] font-medium text-[#870903] flex items-center gap-2">
-                    <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                    <span>Menunggu konfirmasi pelunasan dari Seller / Kasir toko.</span>
+                <div class="space-y-2" x-data="{ showQris: false }">
+                    <div class="bg-[#f9dd9c]/35 border border-[#870903]/20 rounded-lg px-3 py-2 text-[13px] font-medium text-[#870903] flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            <span>Menunggu konfirmasi pelunasan dari Seller / Kasir toko.</span>
+                        </div>
+                        @if($ord->payment_method === 'qris')
+                            <button
+                                type="button"
+                                @click="showQris = !showQris"
+                                class="bg-[#1a4734] text-[#f9dd9c] px-2.5 py-1 rounded-md font-bold text-[12px] inline-flex items-center gap-1 flex-shrink-0 hover:opacity-95"
+                            >
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2m2-3h2v6h-6v-2m0-2h2"/>
+                                </svg>
+                                <span x-text="showQris ? 'Tutup QRIS' : 'Lihat QRIS'">Lihat QRIS</span>
+                            </button>
+                        @endif
+                    </div>
+
+                    @if($ord->payment_method === 'qris')
+                        <div x-show="showQris" x-cloak>
+                            <x-qris-payment-panel role="user" :compact="true" />
+                        </div>
+                    @endif
                 </div>
             @elseif($isCancelled)
                 <div class="bg-neutral-100 border border-neutral-200 rounded-lg px-3 py-2 text-[13px] font-medium text-neutral-600 flex items-center gap-2">

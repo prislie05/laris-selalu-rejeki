@@ -10,6 +10,8 @@
 /.phpunit.cache
 /.phpunit.result.cache
 /.env
+/.env.local
+/.env.*.local
 /.env.backup
 /.env.production
 /bootstrap/cache/*.php

@@ -278,6 +278,11 @@
                             </template>
                         </div>
                     </template>
+
+                    <!-- QRIS Code Preview when Seller selects QRIS -->
+                    <div x-show="paymentMethod === 'qris'" x-cloak class="pt-3 border-t border-neutral-200">
+                        <x-qris-payment-panel role="seller" />
+                    </div>
                 </div>
 
                 <button
