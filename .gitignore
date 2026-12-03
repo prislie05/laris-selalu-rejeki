@@ -47,3 +47,6 @@ Thumbs.db
 *.db
 .vercel
 .env*
+phpunit.xml
+psalm.xml
+toko-lily/
